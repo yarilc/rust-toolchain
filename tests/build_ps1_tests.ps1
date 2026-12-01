@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 $kit = Split-Path -Parent $PSScriptRoot
 $buildScript = Join-Path $kit 'build.ps1'
 $rustRecipe = Join-Path (Join-Path $kit 'recipes') 'rust.x86_64.json'
+$rustArm64Recipe = Join-Path (Join-Path $kit 'recipes') 'rust.aarch64.json'
 $mirrorFile = Join-Path (Join-Path $kit 'mirrors') 'crates-io.json'
 $onWindows = ([IO.Path]::DirectorySeparatorChar -eq '\')
 $tempRoot = if ($env:RUST_TOOLCHAIN_TEST_TMPDIR) {
@@ -103,6 +104,7 @@ function Invoke-TestCase([string]$Title, [scriptblock]$Body) {
 }
 
 $expectedRust = [IO.File]::ReadAllBytes($rustRecipe)
+$expectedRustArm64 = [IO.File]::ReadAllBytes($rustArm64Recipe)
 $expectedMirror = [IO.File]::ReadAllBytes($mirrorFile)
 
 Invoke-TestCase 'Default install writes exact recipe and mirror files and separate commands' {
@@ -149,13 +151,28 @@ Invoke-TestCase 'Atomic reinstall replaces both stale files cleanly' {
     Confirm-Condition ($files.Count -eq 2) ('leftover files: ' + ($files -join ', '))
 }
 
+Invoke-TestCase 'aarch64 and arm64 install exact aarch64 recipe and mirror profile' {
+    param($work)
+    foreach ($requested in @('aarch64', 'arm64')) {
+        $outDir = Join-Path $work ('out-' + $requested)
+        $r = Invoke-BuildScript $buildScript ('-Arch ' + $requested + ' -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
+        Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ' for ' + $requested + ': ' + $r.Stderr)
+        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rust-1.100.0.json'))) $expectedRustArm64 ('rust aarch64 bytes differ for ' + $requested)
+        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'crates-io-mirror-1.json'))) $expectedMirror ('mirror bytes differ for ' + $requested)
+        Confirm-Condition ($r.Stdout.Contains('; aarch64;')) ('missing aarch64 in stdout: ' + $r.Stdout)
+        $files = @(Get-ChildItem -LiteralPath $outDir -Force | ForEach-Object { $_.Name })
+        Confirm-Condition ($files.Count -eq 2) ('leftover files: ' + ($files -join ', '))
+    }
+}
+
 Invoke-TestCase 'Unsupported architectures fail before writing' {
     param($work)
-    foreach ($badArch in @('aarch64', 'arm64', 'riscv64')) {
+    foreach ($badArch in @('riscv64', 'ppc64le')) {
         $outDir = Join-Path $work ('arch-' + $badArch)
         $r = Invoke-BuildScript $buildScript ('-Arch ' + $badArch + ' -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
         Confirm-Condition ($r.Code -ne 0) ('expected failure for ' + $badArch)
-        Confirm-Condition ($r.Stderr.Contains('x86_64')) ('available arch not listed: ' + $r.Stderr)
+        Confirm-Condition ($r.Stderr.Contains('x86_64')) ('x86_64 not listed: ' + $r.Stderr)
+        Confirm-Condition ($r.Stderr.Contains('aarch64')) ('aarch64 not listed: ' + $r.Stderr)
         Confirm-Condition (-not (Test-Path -LiteralPath $outDir)) ('created directory on failure for ' + $badArch)
     }
 }

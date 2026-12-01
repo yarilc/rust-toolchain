@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "name": "rust",
+  "version": "1.100.0",
+  "sources": [
+    {
+      "url": "https://static.rust-lang.org/dist/rustc-1.100.0-aarch64-unknown-linux-gnu.tar.xz",
+      "sha256": "fcbfa5b8a0cb28f0c4edfb6dda6910ee910993db31f05258613f5cd5b851263a",
+      "path": "rustc-1.100.0-aarch64-unknown-linux-gnu/rustc/bin",
+      "target": "bin"
+    },
+    {
+      "url": "https://static.rust-lang.org/dist/rustc-1.100.0-aarch64-unknown-linux-gnu.tar.xz",
+      "sha256": "fcbfa5b8a0cb28f0c4edfb6dda6910ee910993db31f05258613f5cd5b851263a",
+      "path": "rustc-1.100.0-aarch64-unknown-linux-gnu/rustc/lib",
+      "target": "lib"
+    },
+    {
+      "url": "https://static.rust-lang.org/dist/cargo-1.100.0-aarch64-unknown-linux-gnu.tar.xz",
+      "sha256": "d07ee80eb6ba3c5845c554ac88086e1ff5d63f83d99c3c09cb32504cbedd6844",
+      "path": "cargo-1.100.0-aarch64-unknown-linux-gnu/cargo/bin",
+      "target": "bin"
+    },
+    {
+      "url": "https://static.rust-lang.org/dist/rust-std-1.100.0-aarch64-unknown-linux-gnu.tar.xz",
+      "sha256": "c73f62fbe5d837f9807ed9e0076575dd8d3475c79af2b30e3570d328e6713f8f",
+      "path": "rust-std-1.100.0-aarch64-unknown-linux-gnu/rust-std-aarch64-unknown-linux-gnu/lib",
+      "target": "lib"
+    },
+    {
+      "url": "https://static.rust-lang.org/dist/rust-std-1.100.0-aarch64-unknown-linux-musl.tar.xz",
+      "sha256": "30eceb11cecdb0f4374c6c6e9b193a195949e7ae2687840ffdd3daa637c06db2",
+      "path": "rust-std-1.100.0-aarch64-unknown-linux-musl/rust-std-aarch64-unknown-linux-musl/lib",
+      "target": "lib"
+    }
+  ],
+  "path": [
+    "bin",
+    "lib/rustlib/aarch64-unknown-linux-gnu/bin"
+  ],
+  "env": {
+    "CARGO_HOME": {
+      "value": "/tmp/cargo"
+    },
+    "CARGO_BUILD_TARGET": {
+      "value": "aarch64-unknown-linux-musl"
+    },
+    "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER": {
+      "value": "rust-lld"
+    }
+  },
+  "registries": [
+    "crates-io"
+  ],
+  "notes": [
+    "Builds target aarch64-unknown-linux-musl and link with rust-lld, because the runtime image has no C linker; crates with build scripts or procedural macros need a host C linker and fail.",
+    "In mirror or provider mode, enable crates.io downloads with --container-mirror add <file> (for example the crates-io mirror profile from rust-toolchain), then run cargo --config /opt/sandbox-egress/client/cargo.toml fetch|build."
+  ],
+  "check": [
+    "cargo",
+    "--version"
+  ],
+  "default": true
+}
