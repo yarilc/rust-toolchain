@@ -1,0 +1,184 @@
+# rust-toolchain
+
+A zero-build Rust toolchain kit providing Rust `1.100.0` (`rustc`, `cargo`, `rust-std` gnu + musl, and `rust-lld`) and the companion crates.io dependency mirror profile for the sandbox toolchain and mirror libraries (`sandbox-container` and its sibling wrappers).
+
+The recipe pins 5 component extractions across 4 official `static.rust-lang.org` `.tar.xz` archives by SHA-256 without building any image on the host. It configures `CARGO_HOME=/tmp/cargo`, `CARGO_BUILD_TARGET=x86_64-unknown-linux-musl`, `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, `"registries": ["crates-io"]`, and `"default": true`.
+
+## Architecture status
+
+| Target Linux architecture | Recipe | Status |
+| --- | --- | --- |
+| `x86_64` (`amd64`) | `recipes/rust.x86_64.json` | Reviewed and pinned (`1.100.0`) |
+| `aarch64` (`arm64`) | *(not yet pinned)* | Pending reviewed ARM64 variant |
+
+`build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. When a requested architecture has no reviewed recipe under `recipes/`, both scripts exit nonzero before writing anything and list the available architectures.
+
+## Operators
+
+Every sandbox wrapper (`sandbox-container`, `claude-container`, `codex-container`, `opencode-container`, `pi-container`, or `antigravity-container`) shares one host toolchain library (`~/.local/share/sandbox-toolchains`) and one host mirror library (`~/.local/share/sandbox-mirrors`).
+
+`build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) install `rust-1.100.0.json` and `crates-io-mirror-1.json` outside every session-writable workspace and never mutate either sandbox library directly. **Toolchain registration and mirror registration are separate operator decisions:**
+
+1. Register `rust-1.100.0.json` with `--container-toolchain add`.
+2. *(Optional)* Register `crates-io-mirror-1.json` with `--container-mirror add` if you want `mirror` or `provider` sessions to fetch crates from crates.io (`https://index.crates.io/` and `https://static.crates.io/crates/`).
+
+**Keep this kit and its output directory outside every sandbox workspace, and do not run `add` from your home directory (`~`).** Both `--container-toolchain add` and `--container-mirror add` refuse files inside the directory they run from (or inside its parent when setup saved the worktree scope). Always run the commands as printed by `build.sh` or `build.ps1`.
+
+### Linux and WSL2
+
+Use this workflow on a native Linux host or inside a standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its own rootless Podman engine and Linux sandbox wrapper. If you run the sandbox from Windows PowerShell with Podman Desktop's WSL-backed Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
+
+Prerequisites:
+- rootless Podman running as your own non-root user:
+  ```bash
+  podman info --format '{{.Host.Security.Rootless}}'   # must print: true
+  ```
+- a configured sandbox wrapper (`--container-setup`; `sandbox-ref-37+`, `sandbox-ref-38+` recommended for dependency mirrors);
+- Python 3 (also required by the sandbox wrappers);
+- on standalone WSL2, keep this checkout and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
+- HTTPS access to `static.rust-lang.org` during toolchain registration only so `--container-toolchain add` can fetch and SHA-256-verify the 4 pinned archives once each (behind a TLS-intercepting proxy, enable host CA trust in `--container-setup`);
+- for `--container-mirror add`, every ancestor directory of `--recipe-dir` must belong to your user or `root` and must not be writable by group or others (`chmod 700 ~/.config` if your distribution created `~/.config` with `0775`).
+
+Install the Rust recipe and crates.io mirror profile:
+
+```bash
+git clone https://github.com/yarilc/rust-toolchain.git ~/kits/rust-toolchain
+cd ~/kits/rust-toolchain
+./build.sh
+```
+
+Useful options for `build.sh`:
+- `--arch x86_64|aarch64`: override architecture auto-detection.
+- `--recipe-dir DIR`: write files to another private directory outside the kit (default: `${XDG_CONFIG_HOME:-$HOME/.config}/rust-toolchain`, created with mode `0700`).
+- `--mirror-name NAME`: override the installed mirror profile name (default: `crates-io`, matching `"registries": ["crates-io"]` in `rust`).
+- `--mirror-default`: set `"default": true` on the installed mirror profile (default: `false`; when named `crates-io`, the default `rust` toolchain selects it automatically in `mirror` and `provider` sessions).
+- `--no-register-hint`: omit installed paths and registration commands from stdout.
+
+With the clone in `~/kits/rust-toolchain`, `build.sh` prints separate toolchain and optional mirror commands:
+
+```bash
+cd /home/me/kits/rust-toolchain && sandbox-container --container-toolchain add /home/me/.config/rust-toolchain/rust-1.100.0.json
+
+# Optional (only if you want crates.io downloads in mirror or provider mode):
+cd /home/me/kits/rust-toolchain && sandbox-container --container-mirror add /home/me/.config/rust-toolchain/crates-io-mirror-1.json
+sandbox-container --container-mirror verify crates-io
+```
+
+Any wrapper works in place of `sandbox-container`. If the kit is cloned directly inside `~` (`~/rust-toolchain`), `build.sh` automatically prints `cd ~/rust-toolchain/tests && ...` so `add` passes the writable-mount check even with worktree scope enabled.
+
+Managing the installed toolchain and mirror profile:
+
+```bash
+sandbox-container --container-toolchain list
+sandbox-container --container-toolchain verify rust
+sandbox-container --container-toolchain remove rust
+
+sandbox-container --container-mirror list
+sandbox-container --container-mirror verify crates-io
+sandbox-container --container-mirror remove crates-io
+```
+
+### Windows (Podman Machine)
+
+Use this workflow from Windows PowerShell when the sandbox runs in Podman Desktop's WSL-backed Podman Machine. If you run rootless Podman and a Linux wrapper natively inside a standalone WSL2 distribution instead, follow [Linux and WSL2](#linux-and-wsl2).
+
+Prerequisites:
+- a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--container-install` / `--container-setup`; `sandbox-ref-38+` recommended);
+- Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
+- this checkout and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
+- HTTPS access to `static.rust-lang.org` from the machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--container-setup` and run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
+
+From PowerShell in this checkout on a local drive:
+
+```powershell
+git clone https://github.com/yarilc/rust-toolchain.git C:\Kits\rust-toolchain
+cd C:\Kits\rust-toolchain
+.\build.ps1
+```
+
+`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `rust-1.100.0.json` and `crates-io-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\rust-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints separate PowerShell registration commands:
+
+```powershell
+Set-Location -LiteralPath 'C:\Kits\rust-toolchain'
+sandbox-container --container-toolchain add 'C:\Users\me\AppData\Local\rust-toolchain\rust-1.100.0.json'
+
+# Optional (only if you want crates.io downloads in mirror or provider mode):
+Set-Location -LiteralPath 'C:\Kits\rust-toolchain'
+sandbox-container --container-mirror add 'C:\Users\me\AppData\Local\rust-toolchain\crates-io-mirror-1.json'
+sandbox-container --container-mirror verify 'crates-io'
+```
+
+Run the commands as printed with any sandbox wrapper (`sandbox-container`, `claude-container`, `codex-container`, etc.), never from your home folder (`C:\Users\me`).
+
+If you recreate the Podman Machine, its toolchain and mirror libraries are removed: rerun `--container-install` / `--container-setup`, then register `rust` and (optionally) `crates-io` again.
+
+### macOS (Apple Silicon Podman Machine)
+
+`build.sh` runs on macOS and normalizes `arm64` to `aarch64`. Because only `recipes/rust.x86_64.json` is currently pinned and reviewed, running `./build.sh` on Apple Silicon exits cleanly before writing anything and lists `x86_64` as available. Once a reviewed `recipes/rust.aarch64.json` variant is added under `recipes/`, `./build.sh` will select it automatically without script changes.
+
+## Using Rust inside a sandbox session
+
+Once registered, `rust` appears in `/toolchains/toolchains.md` and is added to `PATH` automatically in new sessions (`"default": true`). In an already-running session (or explicitly in any script), source `/toolchains/rust/env.sh`:
+
+```bash
+. /toolchains/rust/env.sh && rustc --version && cargo --version
+```
+
+Environment variables configured by the recipe:
+- `CARGO_HOME=/tmp/cargo`
+- `CARGO_BUILD_TARGET=x86_64-unknown-linux-musl`
+- `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`
+
+**musl + `rust-lld` model (no C linker in runtime image):**
+- The sandbox runtime image intentionally omits `gcc` and a system C linker. Builds target `x86_64-unknown-linux-musl` and link with `rust-lld`, allowing pure-Rust binaries and libraries to compile and execute completely offline.
+- Crates with `build.rs` build scripts or procedural macros compile host `x86_64-unknown-linux-gnu` code that requires a host C linker and therefore fail in the base runtime image.
+
+**Dependency downloads in `mirror` or `provider` mode:**
+- `rust` declares `"registries": ["crates-io"]` and `"default": true`. When you register `crates-io-mirror-1.json` (default name `crates-io`), new `mirror` and `provider` sessions automatically generate `/opt/sandbox-egress/client/cargo.toml` replacing `crates-io` with the local sparse mirror (`sparse+http://127.0.0.1:18081/mirror/crates-io/crates/`), even with `"default": false` on the mirror profile.
+- Pass `--config /opt/sandbox-egress/client/cargo.toml` explicitly to Cargo:
+  ```bash
+  cargo --config /opt/sandbox-egress/client/cargo.toml fetch
+  cargo --config /opt/sandbox-egress/client/cargo.toml build --offline
+  ```
+- If you name your mirror profile something other than `crates-io` (for example `--mirror-name corporate-crates`), either pass `--mirror-default` or list it in your project's `.sandbox-mirrors.json`.
+- For private or LAN Cargo sparse registries (Artifactory, Kellnr, Cloudsmith), adapt [mirrors/crates-io.json](mirrors/crates-io.json) with your sparse index HTTPS `base_url`, crate download `artifact_bases`, and optional LAN `addresses`.
+
+## Verification and smoke tests
+
+### Session smoke tests
+
+Run inside a sandbox session started from this checkout (or any writable project directory):
+
+```bash
+# Offline session: verifies rustc, cargo, rust-lld, env vars, and offline
+# musl cargo build + binary execution
+bash tests/smoke-rust.sh
+
+# Mirror or provider session (with crates-io mirror profile active):
+bash tests/smoke-cargo-mirror.sh
+# Or with another pure-Rust crate@version:
+bash tests/smoke-cargo-mirror.sh itoa@1.0.15
+```
+
+### Host unit tests
+
+On native Linux or standalone WSL2:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+If `/tmp` is world-writable and `$HOME/.cache` is unavailable or group-writable, set `RUST_TOOLCHAIN_TEST_TMPDIR` to a private `0700` directory before running `unittest`.
+
+On Windows PowerShell 5.1 or PowerShell 7:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\build_ps1_tests.ps1
+# Or with PowerShell 7:
+pwsh -NoProfile -File tests/build_ps1_tests.ps1
+```
+
+## Upgrading and rolling back
+
+- **Upgrading:** update this repository (`git pull`), rerun `./build.sh` or `.\build.ps1`, and run the printed `--container-toolchain add` command and optionally `--container-mirror add`.
+- **Rolling back:** register the previous `rust-<old-version>.json` file again with `--container-toolchain add`.
