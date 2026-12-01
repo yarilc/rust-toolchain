@@ -90,7 +90,11 @@ if ! (cd -- "$work/app" && CARGO_HOME="$work/cargo-home" cargo --config "$cargo_
     fail "cargo build --offline failed after fetching $crate_spec."
 fi
 
-target=${CARGO_BUILD_TARGET:-x86_64-unknown-linux-musl}
+default_target='x86_64-unknown-linux-musl'
+case "$(uname -m)" in
+    aarch64|arm64) default_target='aarch64-unknown-linux-musl' ;;
+esac
+target=${CARGO_BUILD_TARGET:-$default_target}
 bin="$work/app/target/$target/debug/cargo-mirror-smoke"
 [[ -x "$bin" ]] || fail "Expected compiled musl binary at $bin."
 run_out=$("$bin") || fail "Compiled musl binary failed to execute."

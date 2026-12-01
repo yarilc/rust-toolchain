@@ -13,6 +13,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 BUILD_SH = ROOT / 'build.sh'
 RUST_RECIPE = ROOT / 'recipes/rust.x86_64.json'
+RUST_ARM64_RECIPE = ROOT / 'recipes/rust.aarch64.json'
 MIRROR_PROFILE = ROOT / 'mirrors/crates-io.json'
 
 
@@ -92,6 +93,44 @@ class RecipeAndMirrorTests(unittest.TestCase):
             (
                 'https://static.rust-lang.org/dist/rust-std-1.100.0-x86_64-unknown-linux-musl.tar.xz',
                 '9d5211bc7b40195f9700a6f9133831832a32f50d0e2a2c0ae8af801e7656de5c',
+            ),
+        })
+        self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
+        self.assertTrue(any('rust-lld' in note and 'musl' in note for note in recipe['notes']))
+        self.assertTrue(any('--container-mirror add <file>' in note for note in recipe['notes']))
+
+    def test_rust_aarch64_recipe_is_pinned_schema_2_with_five_sources(self):
+        recipe = json.loads(RUST_ARM64_RECIPE.read_text(encoding='utf-8'))
+        self.assertEqual(recipe['schema'], 2)
+        self.assertEqual(recipe['name'], 'rust')
+        self.assertEqual(recipe['version'], '1.100.0')
+        self.assertIs(recipe['default'], True)
+        self.assertEqual(recipe['path'], ['bin', 'lib/rustlib/aarch64-unknown-linux-gnu/bin'])
+        self.assertEqual(recipe['env'], {
+            'CARGO_HOME': {'value': '/tmp/cargo'},
+            'CARGO_BUILD_TARGET': {'value': 'aarch64-unknown-linux-musl'},
+            'CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER': {'value': 'rust-lld'},
+        })
+        self.assertEqual(recipe['registries'], ['crates-io'])
+        self.assertEqual(recipe['check'], ['cargo', '--version'])
+        self.assertEqual(len(recipe['sources']), 5)
+        unique_archives = {(s['url'], s['sha256']) for s in recipe['sources']}
+        self.assertEqual(unique_archives, {
+            (
+                'https://static.rust-lang.org/dist/rustc-1.100.0-aarch64-unknown-linux-gnu.tar.xz',
+                'fcbfa5b8a0cb28f0c4edfb6dda6910ee910993db31f05258613f5cd5b851263a',
+            ),
+            (
+                'https://static.rust-lang.org/dist/cargo-1.100.0-aarch64-unknown-linux-gnu.tar.xz',
+                'd07ee80eb6ba3c5845c554ac88086e1ff5d63f83d99c3c09cb32504cbedd6844',
+            ),
+            (
+                'https://static.rust-lang.org/dist/rust-std-1.100.0-aarch64-unknown-linux-gnu.tar.xz',
+                'c73f62fbe5d837f9807ed9e0076575dd8d3475c79af2b30e3570d328e6713f8f',
+            ),
+            (
+                'https://static.rust-lang.org/dist/rust-std-1.100.0-aarch64-unknown-linux-musl.tar.xz',
+                '30eceb11cecdb0f4374c6c6e9b193a195949e7ae2687840ffdd3daa637c06db2',
             ),
         })
         self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
@@ -225,14 +264,27 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual((out_dir / 'crates-io-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
         self.assertEqual(len(list(out_dir.iterdir())), 2)
 
+    def test_aarch64_and_arm64_install_exact_aarch64_recipe(self):
+        work = self.require_trusted_work()
+        for requested in ('aarch64', 'arm64'):
+            with self.subTest(arch=requested):
+                out_dir = work / f'out-{requested}'
+                result = self.run_build('--arch', requested, '--recipe-dir', str(out_dir), env=self.base_env(work))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual((out_dir / 'rust-1.100.0.json').read_bytes(), RUST_ARM64_RECIPE.read_bytes())
+                self.assertEqual((out_dir / 'crates-io-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
+                self.assertIn('; aarch64;', result.stdout)
+                self.assertEqual(len(list(out_dir.iterdir())), 2)
+
     def test_unsupported_architecture_fails_without_writing(self):
         work = self.require_trusted_work()
         out_dir = work / 'arch-out'
-        for bad_arch in ('aarch64', 'arm64', 'riscv64'):
+        for bad_arch in ('riscv64', 'ppc64le'):
             with self.subTest(arch=bad_arch):
                 result = self.run_build('--arch', bad_arch, '--recipe-dir', str(out_dir), env=self.base_env(work))
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn('x86_64', result.stderr)
+                self.assertIn('aarch64', result.stderr)
                 self.assertFalse(out_dir.exists())
 
     def test_refuses_root_user(self):
@@ -359,6 +411,7 @@ class SandboxCrossValidationTests(unittest.TestCase):
             (kit_copy / 'tests').mkdir(parents=True)
             shutil.copy2(BUILD_SH, kit_copy / 'build.sh')
             shutil.copy2(RUST_RECIPE, kit_copy / 'recipes/rust.x86_64.json')
+            shutil.copy2(RUST_ARM64_RECIPE, kit_copy / 'recipes/rust.aarch64.json')
             shutil.copy2(MIRROR_PROFILE, kit_copy / 'mirrors/crates-io.json')
 
             env = {
@@ -376,6 +429,18 @@ class SandboxCrossValidationTests(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 0, res.stderr)
 
+            arm_out_dir = home / '.config/rust-toolchain-aarch64'
+            arm_res = subprocess.run(
+                ['bash', str(kit_copy / 'build.sh'), '--arch', 'aarch64',
+                 '--recipe-dir', str(arm_out_dir), '--no-register-hint'],
+                cwd=str(kit_copy),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(arm_res.returncode, 0, arm_res.stderr)
+
             custom_res = subprocess.run(
                 ['bash', str(kit_copy / 'build.sh'), '--arch', 'x86_64',
                  '--mirror-name', 'corporate-crates', '--mirror-default', '--no-register-hint'],
@@ -389,6 +454,7 @@ class SandboxCrossValidationTests(unittest.TestCase):
 
             out_dir = home / '.config/rust-toolchain'
             recipe_out = out_dir / 'rust-1.100.0.json'
+            arm_recipe_out = arm_out_dir / 'rust-1.100.0.json'
             mirror_out = out_dir / 'crates-io-mirror-1.json'
             custom_mirror_out = out_dir / 'corporate-crates-mirror-1.json'
 
@@ -398,9 +464,10 @@ from pathlib import Path
 
 sandbox = Path(sys.argv[1])
 recipe_path = Path(sys.argv[2])
-mirror_path = Path(sys.argv[3])
-custom_mirror_path = Path(sys.argv[4])
-client_dir = Path(sys.argv[5])
+arm_recipe_path = Path(sys.argv[3])
+mirror_path = Path(sys.argv[4])
+custom_mirror_path = Path(sys.argv[5])
+client_dir = Path(sys.argv[6])
 
 sys.path.insert(0, str(sandbox / 'setup'))
 sys.path.insert(0, str(sandbox / 'network'))
@@ -409,9 +476,14 @@ import toolchains
 import mirrors
 import mirror_settings
 
-toolchains.check_recipe_location(recipe_path, os.environ)
-recipe = toolchains.load_recipe(recipe_path)
-assert recipe['name'] == 'rust' and recipe['default'] is True and len(recipe['sources']) == 5
+for path, expected_target in (
+    (recipe_path, 'x86_64-unknown-linux-musl'),
+    (arm_recipe_path, 'aarch64-unknown-linux-musl'),
+):
+    toolchains.check_recipe_location(path, os.environ)
+    recipe = toolchains.load_recipe(path)
+    assert recipe['name'] == 'rust' and recipe['default'] is True and len(recipe['sources']) == 5
+    assert recipe['env']['CARGO_BUILD_TARGET']['value'] == expected_target
 
 assert mirrors.main(['add', str(mirror_path)], env=os.environ) == 0
 assert mirrors.main(['add', str(custom_mirror_path)], env=os.environ) == 0
@@ -430,8 +502,8 @@ assert 'registry = "sparse+http://127.0.0.1:18081/mirror/crates-io/crates/"' in 
 """
             xval = subprocess.run(
                 [sys.executable, '-I', '-c', checker,
-                 str(sandbox_root), str(recipe_out), str(mirror_out),
-                 str(custom_mirror_out), str(work / 'client')],
+                 str(sandbox_root), str(recipe_out), str(arm_recipe_out),
+                 str(mirror_out), str(custom_mirror_out), str(work / 'client')],
                 cwd=str(kit_copy / 'tests'),
                 env=env,
                 capture_output=True,
@@ -448,12 +520,14 @@ class SmokeScriptTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.work = Path(self.tmp.name)
 
-    def make_fake_toolchain(self):
-        tc_root = self.work / 'toolchains'
+    def make_fake_toolchain(self, arch='x86_64'):
+        tc_root = self.work / f'toolchains-{arch}'
         rust_bin = tc_root / 'rust/bin'
-        lld_bin = tc_root / 'rust/lib/rustlib/x86_64-unknown-linux-gnu/bin'
+        lld_bin = tc_root / f'rust/lib/rustlib/{arch}-unknown-linux-gnu/bin'
         rust_bin.mkdir(parents=True)
         lld_bin.mkdir(parents=True)
+        target = f'{arch}-unknown-linux-musl'
+        linker_var = f'CARGO_TARGET_{arch.upper()}_UNKNOWN_LINUX_MUSL_LINKER'
 
         fake_rustc = rust_bin / 'rustc'
         fake_rustc.write_text(
@@ -514,8 +588,8 @@ class SmokeScriptTests(unittest.TestCase):
 
         (tc_root / 'rust/env.sh').write_text(
             "export CARGO_HOME='/tmp/cargo'\n"
-            "export CARGO_BUILD_TARGET='x86_64-unknown-linux-musl'\n"
-            "export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER='rust-lld'\n"
+            f"export CARGO_BUILD_TARGET='{target}'\n"
+            f"export {linker_var}='rust-lld'\n"
             f"export PATH='{rust_bin}:{lld_bin}':\"$PATH\"\n",
             encoding='utf-8',
         )
@@ -533,15 +607,25 @@ class SmokeScriptTests(unittest.TestCase):
         self.assertEqual(list(workspace.iterdir()), [])
 
     def test_smoke_rust_passes_with_fake_toolchain_and_cleans_up(self):
-        tc_root = self.make_fake_toolchain()
-        workspace = self.work / 'ws-ok'
-        workspace.mkdir()
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'SANDBOX_TOOLCHAINS_MOUNT': str(tc_root)}
-        result = subprocess.run(['bash', str(ROOT / 'tests/smoke-rust.sh')], cwd=str(workspace),
-                                env=env, capture_output=True, text=True, timeout=30)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('Rust offline smoke test passed (rust 1.100.0).', result.stdout)
-        self.assertEqual(list(workspace.iterdir()), [])
+        for arch in ('x86_64', 'aarch64'):
+            with self.subTest(arch=arch):
+                tc_root = self.make_fake_toolchain(arch)
+                fake_bin = self.work / f'fake-uname-{arch}'
+                fake_bin.mkdir()
+                fake_uname = fake_bin / 'uname'
+                fake_uname.write_text(f'#!/bin/sh\necho {arch}\n', encoding='utf-8')
+                os.chmod(fake_uname, 0o755)
+                workspace = self.work / f'ws-ok-{arch}'
+                workspace.mkdir()
+                env = {
+                    'PATH': f"{fake_bin}:{os.environ.get('PATH', '/usr/bin:/bin')}",
+                    'SANDBOX_TOOLCHAINS_MOUNT': str(tc_root),
+                }
+                result = subprocess.run(['bash', str(ROOT / 'tests/smoke-rust.sh')], cwd=str(workspace),
+                                        env=env, capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn('Rust offline smoke test passed (rust 1.100.0).', result.stdout)
+                self.assertEqual(list(workspace.iterdir()), [])
 
     def test_smoke_cargo_mirror_checks_config_and_cleans_up(self):
         tc_root = self.make_fake_toolchain()
@@ -594,8 +678,12 @@ class ReadmeTests(unittest.TestCase):
             'Windows (Podman Machine)',
             'macOS (Apple Silicon Podman Machine)',
             'recipes/rust.x86_64.json',
+            'recipes/rust.aarch64.json',
             'mirrors/crates-io.json',
             'aarch64',
+            'sandbox-ref-47+',
+            'sandbox-ref-48+',
+            'podman machine ssh',
             './build.sh',
             '.\\build.ps1',
             '--arch',
@@ -610,6 +698,7 @@ class ReadmeTests(unittest.TestCase):
             '--container-mirror remove crates-io',
             '/toolchains/rust/env.sh',
             'x86_64-unknown-linux-musl',
+            'aarch64-unknown-linux-musl',
             'rust-lld',
             'build.rs',
             'procedural macros',

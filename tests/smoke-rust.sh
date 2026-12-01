@@ -46,8 +46,15 @@ recipe=$project_root/recipes/rust.$arch.json
 [[ -f "$recipe" ]] || recipe=$project_root/recipes/rust.x86_64.json
 [[ -f "$recipe" ]] || fail "Could not find kit recipe file under $project_root/recipes."
 
-expected_version=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["version"])' "$recipe") \
-    || fail "Could not read expected Rust version from $recipe."
+expected_meta=$(python3 -c '
+import json, sys
+r = json.load(open(sys.argv[1], encoding="utf-8"))
+env = r["env"]
+target = env["CARGO_BUILD_TARGET"]["value"]
+linker_var = "CARGO_TARGET_" + target.upper().replace("-", "_") + "_LINKER"
+print(r["version"], target, linker_var, env[linker_var]["value"])
+' "$recipe") || fail "Could not read expected Rust metadata from $recipe."
+read -r expected_version expected_target expected_linker_var expected_linker <<< "$expected_meta"
 
 # shellcheck source=/dev/null
 . "$rust_env"
@@ -58,10 +65,11 @@ done
 
 [[ "${CARGO_HOME:-}" == '/tmp/cargo' ]] \
     || fail "Expected CARGO_HOME=/tmp/cargo, got: ${CARGO_HOME:-<unset>}"
-[[ "${CARGO_BUILD_TARGET:-}" == 'x86_64-unknown-linux-musl' ]] \
-    || fail "Expected CARGO_BUILD_TARGET=x86_64-unknown-linux-musl, got: ${CARGO_BUILD_TARGET:-<unset>}"
-[[ "${CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER:-}" == 'rust-lld' ]] \
-    || fail "Expected CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld, got: ${CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER:-<unset>}"
+[[ "${CARGO_BUILD_TARGET:-}" == "$expected_target" ]] \
+    || fail "Expected CARGO_BUILD_TARGET=$expected_target, got: ${CARGO_BUILD_TARGET:-<unset>}"
+actual_linker=${!expected_linker_var:-}
+[[ "$actual_linker" == "$expected_linker" ]] \
+    || fail "Expected $expected_linker_var=$expected_linker, got: ${actual_linker:-<unset>}"
 
 rustc_out=$(rustc --version 2>&1) || fail "rustc --version failed."
 case "$rustc_out" in

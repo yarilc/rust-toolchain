@@ -2,16 +2,20 @@
 
 ## Purpose
 
-Provides a standalone, reproducible Rust (`1.100.0`, musl + `rust-lld`) toolchain recipe and a companion crates.io dependency mirror profile for the shared sandbox toolchain and mirror libraries.
+Provides standalone, reproducible Rust (`1.100.0`, musl + `rust-lld`) toolchain recipes (`x86_64` and `aarch64`) and a companion crates.io dependency mirror profile for the shared sandbox toolchain and mirror libraries.
 
 ## Requirements
 
 ### Requirement: Publish a pinned Rust 1.100.0 musl recipe
-The project SHALL publish schema 2 recipe `recipes/rust.<arch>.json`, starting with `x86_64`. The recipe SHALL pin the 5 component extractions from 4 `static.rust-lang.org` `1.100.0` `.tar.xz` archives by SHA-256, expose `bin` and `rust-lld` on `path`, set `CARGO_HOME`, `CARGO_BUILD_TARGET`, and `rust-lld` linker env vars, declare `registries: ["crates-io"]` and `default: true`, and keep notes under 300 characters referencing `--container-mirror add <file>`.
+The project SHALL publish schema 2 recipes `recipes/rust.x86_64.json` and `recipes/rust.aarch64.json`. Each recipe SHALL pin 5 component extractions from 4 `static.rust-lang.org` `1.100.0` `.tar.xz` archives by SHA-256, expose `bin` and `rust-lld` on `path`, configure `CARGO_HOME`, the musl target, and the `rust-lld` linker env vars, declare `registries: ["crates-io"]` and `default: true`, and keep notes under 300 characters referencing `--container-mirror add <file>`.
 
 #### Scenario: Recipe pins all four Rust 1.100.0 component archives by SHA-256
 - **WHEN** an operator or test inspects `recipes/rust.x86_64.json`
 - **THEN** it conforms to sandbox toolchain schema 2, declares all 5 component `sources` with reviewed `static.rust-lang.org` URLs and SHA-256 digests (`rustc` bin/lib, `cargo`, `rust-std` gnu, `rust-std` musl), sets `CARGO_BUILD_TARGET=x86_64-unknown-linux-musl`, `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, `registries: ["crates-io"]`, `default: true`, and validates under sandbox toolchain policy
+
+#### Scenario: Recipe pins all four Rust 1.100.0 component archives by SHA-256 on aarch64
+- **WHEN** an operator or test inspects `recipes/rust.aarch64.json`
+- **THEN** it conforms to sandbox toolchain schema 2, declares all 5 component `sources` with reviewed `static.rust-lang.org` `aarch64` URLs and SHA-256 digests (`rustc` bin/lib, `cargo`, `rust-std` gnu, `rust-std` musl), exposes `bin` and `lib/rustlib/aarch64-unknown-linux-gnu/bin`, sets `CARGO_BUILD_TARGET=aarch64-unknown-linux-musl`, `CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, `registries: ["crates-io"]`, `default: true`, and validates under sandbox toolchain policy
 
 #### Scenario: Register the Rust toolchain
 - **WHEN** an operator runs the printed `--container-toolchain add` command for `rust` with any shared wrapper
@@ -25,11 +29,15 @@ The project SHALL ship `mirrors/crates-io.json` conforming to sandbox mirror sch
 - **THEN** it validates under sandbox mirror policy with `default: false`, `base_url: "https://index.crates.io/"`, and `artifact_bases: [{"base_url": "https://static.crates.io/crates/"}]`
 
 ### Requirement: Install recipe and mirror profile outside the kit
-`build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) SHALL install the architecture-matched `rust` recipe and crates.io mirror profile without calling Podman or building images. Each SHALL support `--arch`/`-Arch` (auto-detected, normalizing `amd64`/`x64` and `arm64`), `--recipe-dir`/`-RecipeDir`, optional `--mirror-name`/`-MirrorName` and `--mirror-default`/`-MirrorDefault`, and `0700` directory permissions on Unix.
+`build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) SHALL install the architecture-matched `rust` recipe (`x86_64` or `aarch64`) and crates.io mirror profile without calling Podman or building images. Each SHALL support `--arch`/`-Arch` (auto-detected, normalizing `amd64`/`x64` and `arm64`), `--recipe-dir`/`-RecipeDir`, optional `--mirror-name`/`-MirrorName` and `--mirror-default`/`-MirrorDefault`, and `0700` directory permissions on Unix.
 
 #### Scenario: Default install on Linux or WSL2
 - **WHEN** a non-root operator runs `./build.sh` on `x86_64` with `XDG_CONFIG_HOME` unset
 - **THEN** `~/.config/rust-toolchain` exists with mode `0700`, holds exact byte copies `rust-1.100.0.json` and `crates-io-mirror-1.json`, and leaves no temporary files behind
+
+#### Scenario: Install on aarch64 or Apple Silicon macOS
+- **WHEN** a non-root operator runs `./build.sh --arch aarch64` or `./build.sh --arch arm64` (or runs `./build.sh` natively on an `arm64`/`aarch64` host, or `.\build.ps1 -Arch aarch64` / `-Arch arm64`)
+- **THEN** the output directory holds exact byte copies of `recipes/rust.aarch64.json` as `rust-1.100.0.json` and `mirrors/crates-io.json` as `crates-io-mirror-1.json`, and leaves no temporary files behind
 
 #### Scenario: Default install on Windows
 - **WHEN** an operator runs `.\build.ps1` on `x86_64` from Windows PowerShell 5.1 or PowerShell 7 with the kit on a local drive
@@ -44,8 +52,8 @@ The project SHALL ship `mirrors/crates-io.json` conforming to sandbox mirror sch
 - **THEN** both files are replaced atomically so readers never observe a partial file
 
 #### Scenario: Unsupported architecture or unsafe path refused
-- **WHEN** the requested architecture lacks a reviewed `rust` recipe (for example `--arch aarch64`), `--recipe-dir`/`-RecipeDir` is inside the kit, `build.sh` runs as root or under a group/world-writable ancestor, or `build.ps1` uses a non-drive-letter path
-- **THEN** the script exits nonzero before creating or modifying any file and reports an actionable diagnostic
+- **WHEN** the requested architecture lacks a reviewed `rust` recipe (for example `--arch riscv64`), `--recipe-dir`/`-RecipeDir` is inside the kit, `build.sh` runs as root or under a group/world-writable ancestor, or `build.ps1` uses a non-drive-letter path
+- **THEN** the script exits nonzero before creating or modifying any file and reports an actionable diagnostic listing `aarch64, x86_64`
 
 ### Requirement: Print separate toolchain and mirror registration commands
 Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print both installed file paths and shell-quoted registration commands from the kit directory (or `tests/` when the kit's parent contains the output directory): first `--container-toolchain add` for `rust`, and separately optional `--container-mirror add` and `verify` commands for the crates.io mirror profile. Neither script SHALL mutate sandbox libraries.
@@ -67,7 +75,7 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 - **THEN** no registration command is printed
 
 ### Requirement: Document operator workflows across host platforms
-`README.md` SHALL cover native Linux, standalone WSL2, Windows Podman Machine, and current macOS/ARM64 status. It SHALL document prerequisites, `build.sh` and `build.ps1`, separate optional crates.io mirror registration (never advising `add` from `~`), the `x86_64-unknown-linux-musl` + `rust-lld` model (including the C-linker limitation for build scripts/proc macros), `cargo --config /opt/sandbox-egress/client/cargo.toml`, and both smoke tests.
+`README.md` SHALL cover native Linux, standalone WSL2, Windows Podman Machine, and macOS Apple Silicon Podman Machine (Model B native terminal workflow, `sandbox-ref-47+` / `sandbox-ref-48+`). It SHALL document prerequisites, `build.sh` and `build.ps1`, separate optional crates.io mirror registration (never from `~`), the musl + `rust-lld` model (and C-linker limitation), `cargo --config /opt/sandbox-egress/client/cargo.toml`, and both smoke tests.
 
 #### Scenario: Operator follows README on Linux, WSL2, or Windows
 - **WHEN** an operator follows `README.md` for their host platform
@@ -75,14 +83,14 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 
 #### Scenario: Operator checks macOS Apple Silicon status
 - **WHEN** an operator reads the macOS section of `README.md`
-- **THEN** it states that `x86_64` is currently pinned while `aarch64` requires a reviewed ARM64 recipe variant and explains how `--arch` reports unsupported architectures cleanly
+- **THEN** it shows that `recipes/rust.aarch64.json` is reviewed and pinned, guides running `./build.sh` and the printed sandbox wrapper commands directly from a native macOS terminal (`sandbox-ref-47+` managed command and `sandbox-ref-48+` SELinux-compatible toolchain extraction) without manually SSHing into the Podman Machine, explains Podman Machine path sharing (`$HOME`), host CA trust behind TLS-intercepting proxies, and notes that recreating the Podman Machine requires re-registering `rust` and optionally `crates-io`
 
 ### Requirement: Verify Rust offline and Cargo mirror in a session
-The project SHALL provide LF-encoded `tests/smoke-rust.sh` and `tests/smoke-cargo-mirror.sh`. `tests/smoke-rust.sh` SHALL verify `/toolchains/rust/env.sh`, pinned `rustc`/`cargo` versions, `rust-lld`, configured env vars, and offline musl `cargo build` + binary execution, cleaning up on exit. `tests/smoke-cargo-mirror.sh` SHALL verify `/opt/sandbox-egress/client/cargo.toml` and `cargo --config` crate fetch and offline musl build through the local mirror.
+The project SHALL provide LF-encoded `tests/smoke-rust.sh` and `tests/smoke-cargo-mirror.sh`. `tests/smoke-rust.sh` SHALL verify `/toolchains/rust/env.sh`, pinned `rustc`/`cargo` versions, `rust-lld`, architecture-matched musl env vars, and offline musl build + execution, cleaning up on exit. `tests/smoke-cargo-mirror.sh` SHALL verify `/opt/sandbox-egress/client/cargo.toml` and `cargo --config` fetch and offline musl build through the local mirror on `x86_64` and `aarch64`.
 
 #### Scenario: Offline Rust smoke test passes
-- **WHEN** a developer runs `bash tests/smoke-rust.sh` inside an offline sandbox session with `rust` registered
-- **THEN** it verifies `1.100.0`, `rust-lld`, `CARGO_HOME=/tmp/cargo`, `CARGO_BUILD_TARGET=x86_64-unknown-linux-musl`, and `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, creates and builds a temporary crate with `cargo build --offline`, runs the compiled musl binary printing `Hello, world!`, exits `0`, and removes its temporary directory
+- **WHEN** a developer runs `bash tests/smoke-rust.sh` inside an offline sandbox session on `x86_64` or `aarch64` with `rust` registered
+- **THEN** it reads the architecture-matched recipe, verifies `1.100.0`, `rust-lld`, `CARGO_HOME=/tmp/cargo`, `CARGO_BUILD_TARGET=<arch>-unknown-linux-musl`, and `CARGO_TARGET_<ARCH>_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, creates and builds a temporary crate with `cargo build --offline`, runs the compiled musl binary printing `Hello, world!`, exits `0`, and removes its temporary directory
 
 #### Scenario: Offline smoke test reports missing toolchain
 - **WHEN** `bash tests/smoke-rust.sh` runs in a session where `/toolchains/rust/env.sh` is absent
@@ -90,4 +98,4 @@ The project SHALL provide LF-encoded `tests/smoke-rust.sh` and `tests/smoke-carg
 
 #### Scenario: Mirror smoke test fetches and builds a crates.io dependency
 - **WHEN** a developer runs `bash tests/smoke-cargo-mirror.sh [crate@version]` in a `mirror` or `provider` session with an active crates.io mirror profile
-- **THEN** it verifies `/opt/sandbox-egress/client/cargo.toml` replaces `crates-io` with `sparse+http://127.0.0.1:18081/mirror/`, fetches and builds a temporary crate depending on the requested dependency (default `cfg-if@1.0.0`) with isolated `CARGO_HOME`, runs the compiled musl binary, exits `0`, and removes its temporary directory
+- **THEN** it verifies `/opt/sandbox-egress/client/cargo.toml` replaces `crates-io` with `sparse+http://127.0.0.1:18081/mirror/`, fetches and builds a temporary crate depending on the requested dependency (default `cfg-if@1.0.0`) with isolated `CARGO_HOME`, runs the compiled musl binary for the active target architecture, exits `0`, and removes its temporary directory

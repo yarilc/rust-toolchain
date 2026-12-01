@@ -2,14 +2,14 @@
 
 A zero-build Rust toolchain kit providing Rust `1.100.0` (`rustc`, `cargo`, `rust-std` gnu + musl, and `rust-lld`) and the companion crates.io dependency mirror profile for the sandbox toolchain and mirror libraries (`sandbox-container` and its sibling wrappers).
 
-The recipe pins 5 component extractions across 4 official `static.rust-lang.org` `.tar.xz` archives by SHA-256 without building any image on the host. It configures `CARGO_HOME=/tmp/cargo`, `CARGO_BUILD_TARGET=x86_64-unknown-linux-musl`, `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, `"registries": ["crates-io"]`, and `"default": true`.
+The recipes pin 5 component extractions across 4 official `static.rust-lang.org` `.tar.xz` archives per architecture by SHA-256 without building any image on the host. Each configures `CARGO_HOME=/tmp/cargo`, `CARGO_BUILD_TARGET=<arch>-unknown-linux-musl` (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`), `CARGO_TARGET_<ARCH>_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, `"registries": ["crates-io"]`, and `"default": true`.
 
 ## Architecture status
 
 | Target Linux architecture | Recipe | Status |
 | --- | --- | --- |
 | `x86_64` (`amd64`) | `recipes/rust.x86_64.json` | Reviewed and pinned (`1.100.0`) |
-| `aarch64` (`arm64`) | *(not yet pinned)* | Pending reviewed ARM64 variant |
+| `aarch64` (`arm64`) | `recipes/rust.aarch64.json` | Reviewed and pinned (`1.100.0`) |
 
 `build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. When a requested architecture has no reviewed recipe under `recipes/`, both scripts exit nonzero before writing anything and list the available architectures.
 
@@ -114,7 +114,25 @@ If you recreate the Podman Machine, its toolchain and mirror libraries are remov
 
 ### macOS (Apple Silicon Podman Machine)
 
-`build.sh` runs on macOS and normalizes `arm64` to `aarch64`. Because only `recipes/rust.x86_64.json` is currently pinned and reviewed, running `./build.sh` on Apple Silicon exits cleanly before writing anything and lists `x86_64` as available. Once a reviewed `recipes/rust.aarch64.json` variant is added under `recipes/`, `./build.sh` will select it automatically without script changes.
+Use this workflow from a native macOS terminal (`zsh` or `bash`) on Apple Silicon (`arm64` / `aarch64`) when running Podman Desktop's Linux Podman Machine with a `sandbox-ref-47+` managed sandbox command (`sandbox-ref-48+` required for SELinux-enforcing Podman Machine Linux guests).
+
+Prerequisites:
+- a running rootless Podman Machine (`podman machine list`) and a configured macOS sandbox wrapper (`--container-install` / `--container-setup`, `sandbox-ref-48+` recommended);
+- Python 3 on macOS (also required by the sandbox wrapper);
+- keep this checkout and `--recipe-dir` under a host path shared with the Podman Machine (such as `~/kits/rust-toolchain` and the default `~/.config/rust-toolchain`), outside every sandbox workspace;
+- HTTPS access to `static.rust-lang.org` from the Podman Machine during toolchain registration (behind a TLS-intercepting proxy, enable host CA trust in `--container-setup` and import your CA into the Podman Machine).
+
+From a native macOS terminal:
+
+```bash
+git clone https://github.com/yarilc/rust-toolchain.git ~/kits/rust-toolchain
+cd ~/kits/rust-toolchain
+./build.sh
+```
+
+`build.sh` automatically normalizes `arm64` to `aarch64`, selects `recipes/rust.aarch64.json`, writes `rust-1.100.0.json` and `crates-io-mirror-1.json` under `~/.config/rust-toolchain` (mode `0700`), and prints the exact commands to run directly from your macOS terminal — no manual `podman machine ssh` is required. Run the printed `--container-toolchain add` command (and optionally `--container-mirror add` and `verify`) with any configured sandbox wrapper (`sandbox-container`, `claude-container`, `codex-container`, etc.), never from `~`.
+
+If you recreate the Podman Machine, its toolchain and mirror libraries are removed: rerun `--container-install` / `--container-setup`, then register `rust` and (optionally) `crates-io` again.
 
 ## Using Rust inside a sandbox session
 
@@ -124,14 +142,14 @@ Once registered, `rust` appears in `/toolchains/toolchains.md` and is added to `
 . /toolchains/rust/env.sh && rustc --version && cargo --version
 ```
 
-Environment variables configured by the recipe:
+Environment variables configured by the recipes:
 - `CARGO_HOME=/tmp/cargo`
-- `CARGO_BUILD_TARGET=x86_64-unknown-linux-musl`
-- `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`
+- `x86_64`: `CARGO_BUILD_TARGET=x86_64-unknown-linux-musl` and `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`
+- `aarch64`: `CARGO_BUILD_TARGET=aarch64-unknown-linux-musl` and `CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`
 
 **musl + `rust-lld` model (no C linker in runtime image):**
-- The sandbox runtime image intentionally omits `gcc` and a system C linker. Builds target `x86_64-unknown-linux-musl` and link with `rust-lld`, allowing pure-Rust binaries and libraries to compile and execute completely offline.
-- Crates with `build.rs` build scripts or procedural macros compile host `x86_64-unknown-linux-gnu` code that requires a host C linker and therefore fail in the base runtime image.
+- The sandbox runtime image intentionally omits `gcc` and a system C linker. Builds target `x86_64-unknown-linux-musl` (on `x86_64`) or `aarch64-unknown-linux-musl` (on `aarch64`) and link with `rust-lld`, allowing pure-Rust binaries and libraries to compile and execute completely offline.
+- Crates with `build.rs` build scripts or procedural macros compile host `x86_64-unknown-linux-gnu` or `aarch64-unknown-linux-gnu` code that requires a host C linker and therefore fail in the base runtime image.
 
 **Dependency downloads in `mirror` or `provider` mode:**
 - `rust` declares `"registries": ["crates-io"]` and `"default": true`. When you register `crates-io-mirror-1.json` (default name `crates-io`), new `mirror` and `provider` sessions automatically generate `/opt/sandbox-egress/client/cargo.toml` replacing `crates-io` with the local sparse mirror (`sparse+http://127.0.0.1:18081/mirror/crates-io/crates/`), even with `"default": false` on the mirror profile.
