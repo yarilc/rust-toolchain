@@ -39,7 +39,7 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-toolchains_root=${SANDBOX_TOOLCHAINS_MOUNT:-/toolchains}
+toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 rust_env=$toolchains_root/rust/env.sh
 
 if [[ ! -r "$rust_env" ]]; then
@@ -51,12 +51,12 @@ fi
 
 command -v cargo >/dev/null 2>&1 || fail "cargo is not on PATH after sourcing $rust_env."
 
-cargo_config=${SANDBOX_CARGO_CONFIG:-/opt/sandbox-egress/client/cargo.toml}
+cargo_config=${HULL_CARGO_CONFIG:-/opt/hull-egress/client/cargo.toml}
 if [[ ! -r "$cargo_config" ]]; then
     fail "Cargo mirror config is missing or unreadable: $cargo_config. Start a mirror or provider session with an active crates.io mirror profile (see README.md)."
 fi
-grep -q 'replace-with = "sandbox-mirror"' "$cargo_config" \
-    || fail "$cargo_config does not replace crates-io with sandbox-mirror."
+grep -q 'replace-with = "hull-mirror"' "$cargo_config" \
+    || fail "$cargo_config does not replace crates-io with hull-mirror."
 grep -q 'registry = "sparse+http://127\.0\.0\.1:18081/mirror/' "$cargo_config" \
     || fail "$cargo_config does not point at the local sandbox sparse mirror."
 

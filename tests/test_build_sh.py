@@ -33,7 +33,7 @@ def path_is_trusted(path):
 def trusted_temp_root():
     """Find a writable directory with trusted ancestors, or return None."""
     candidates = []
-    for var in ('RUST_TOOLCHAIN_TEST_TMPDIR', 'SANDBOX_TEST_TMPDIR'):
+    for var in ('RUST_TOOLCHAIN_TEST_TMPDIR', 'HULL_TEST_TMPDIR'):
         value = os.environ.get(var, '').strip()
         if value:
             candidates.append(Path(value))
@@ -50,10 +50,10 @@ def trusted_temp_root():
 
 
 def find_sandbox_container():
-    """Locate sibling sandbox-container checkout for real cross-validation, if present."""
-    override = os.environ.get('SANDBOX_CONTAINER_DIR', '').strip()
+    """Locate sibling hull-core checkout for real cross-validation, if present."""
+    override = os.environ.get('HULL_REFERENCE_DIR', '').strip()
     candidates = [Path(override)] if override else []
-    candidates.append(ROOT.parent / 'sandbox-container')
+    candidates.append(ROOT.parent / 'hull-core')
     for candidate in candidates:
         if (candidate / 'setup/toolchains.py').is_file() and (candidate / 'setup/mirrors.py').is_file():
             return candidate
@@ -97,7 +97,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
         })
         self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
         self.assertTrue(any('rust-lld' in note and 'musl' in note for note in recipe['notes']))
-        self.assertTrue(any('--container-mirror add <file>' in note for note in recipe['notes']))
+        self.assertTrue(any('--hull-mirror add <file>' in note for note in recipe['notes']))
 
     def test_rust_aarch64_recipe_is_pinned_schema_2_with_five_sources(self):
         recipe = json.loads(RUST_ARM64_RECIPE.read_text(encoding='utf-8'))
@@ -135,7 +135,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
         })
         self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
         self.assertTrue(any('rust-lld' in note and 'musl' in note for note in recipe['notes']))
-        self.assertTrue(any('--container-mirror add <file>' in note for note in recipe['notes']))
+        self.assertTrue(any('--hull-mirror add <file>' in note for note in recipe['notes']))
 
     def test_crates_io_mirror_profile_is_reviewed_public_schema_1(self):
         profile = json.loads(MIRROR_PROFILE.read_text(encoding='utf-8'))
@@ -227,11 +227,11 @@ class BuildShTests(unittest.TestCase):
             sorted(p.name for p in out_dir.iterdir()),
             ['crates-io-mirror-1.json', 'rust-1.100.0.json'],
         )
-        tc_idx = result.stdout.find('--container-toolchain add ' + str(recipe_out))
-        mirror_idx = result.stdout.find('--container-mirror add ' + str(mirror_out))
+        tc_idx = result.stdout.find('--hull-toolchain add ' + str(recipe_out))
+        mirror_idx = result.stdout.find('--hull-mirror add ' + str(mirror_out))
         self.assertGreater(tc_idx, -1)
         self.assertGreater(mirror_idx, tc_idx)
-        self.assertIn('sandbox-container --container-mirror verify crates-io', result.stdout)
+        self.assertIn('hull-core --hull-mirror verify crates-io', result.stdout)
 
     def test_xdg_config_home_arch_normalization_and_special_chars(self):
         work = self.require_trusted_work()
@@ -346,8 +346,8 @@ class BuildShTests(unittest.TestCase):
         result = self.run_build('--arch', 'x86_64', script=kit_copy / 'build.sh', env=self.base_env(home))
         self.assertEqual(result.returncode, 0, result.stderr)
         expected_cd = f'cd {kit_copy / "tests"} && '
-        self.assertIn(expected_cd + 'sandbox-container --container-toolchain add', result.stdout)
-        self.assertIn(expected_cd + 'sandbox-container --container-mirror add', result.stdout)
+        self.assertIn(expected_cd + 'hull-core --hull-toolchain add', result.stdout)
+        self.assertIn(expected_cd + 'hull-core --hull-mirror add', result.stdout)
 
     def test_custom_mirror_name_default_preserves_artifact_bases_and_no_register_hint(self):
         work = self.require_trusted_work()
@@ -374,8 +374,8 @@ class BuildShTests(unittest.TestCase):
             'base_url': 'https://index.crates.io/',
             'artifact_bases': [{'base_url': 'https://static.crates.io/crates/'}],
         }])
-        self.assertNotIn('--container-toolchain add', result.stdout)
-        self.assertNotIn('--container-mirror add', result.stdout)
+        self.assertNotIn('--hull-toolchain add', result.stdout)
+        self.assertNotIn('--hull-mirror add', result.stdout)
 
     def test_rejects_invalid_mirror_name_without_writing(self):
         work = self.require_trusted_work()
@@ -392,7 +392,7 @@ class SandboxCrossValidationTests(unittest.TestCase):
     def test_installed_files_pass_sandbox_container_validation(self):
         sandbox_root = find_sandbox_container()
         if sandbox_root is None:
-            self.skipTest('Sibling sandbox-container checkout not found; set SANDBOX_CONTAINER_DIR to cross-validate')
+            self.skipTest('Sibling hull-core checkout not found; set HULL_REFERENCE_DIR to cross-validate')
         trusted_root = trusted_temp_root()
         if trusted_root is None:
             self.skipTest('No private trusted temp root found; set RUST_TOOLCHAIN_TEST_TMPDIR to a 0700 directory')
@@ -497,7 +497,7 @@ assert installed['corporate-crates']['default'] is True
 cargo_env = mirror_settings.settings(client_dir, {'crates-io': installed['crates-io']})
 assert cargo_env == {}, cargo_env
 cargo_toml = (client_dir / 'cargo.toml').read_text(encoding='utf-8')
-assert 'replace-with = "sandbox-mirror"' in cargo_toml
+assert 'replace-with = "hull-mirror"' in cargo_toml
 assert 'registry = "sparse+http://127.0.0.1:18081/mirror/crates-io/crates/"' in cargo_toml
 """
             xval = subprocess.run(
@@ -598,7 +598,7 @@ class SmokeScriptTests(unittest.TestCase):
     def test_smoke_rust_reports_missing_toolchain_with_no_leftovers(self):
         workspace = self.work / 'ws-missing'
         workspace.mkdir()
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'SANDBOX_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
+        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HULL_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-rust.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertNotEqual(result.returncode, 0)
@@ -619,7 +619,7 @@ class SmokeScriptTests(unittest.TestCase):
                 workspace.mkdir()
                 env = {
                     'PATH': f"{fake_bin}:{os.environ.get('PATH', '/usr/bin:/bin')}",
-                    'SANDBOX_TOOLCHAINS_MOUNT': str(tc_root),
+                    'HULL_TOOLCHAINS_MOUNT': str(tc_root),
                 }
                 result = subprocess.run(['bash', str(ROOT / 'tests/smoke-rust.sh')], cwd=str(workspace),
                                         env=env, capture_output=True, text=True, timeout=30)
@@ -634,19 +634,19 @@ class SmokeScriptTests(unittest.TestCase):
         cargo_cfg = self.work / 'cargo.toml'
         cargo_cfg.write_text(
             '[source.crates-io]\n'
-            'replace-with = "sandbox-mirror"\n'
-            '[source.sandbox-mirror]\n'
+            'replace-with = "hull-mirror"\n'
+            '[source.hull-mirror]\n'
             'registry = "sparse+http://127.0.0.1:18081/mirror/crates-io/crates/"\n',
             encoding='utf-8',
         )
         base = {
             'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
-            'SANDBOX_TOOLCHAINS_MOUNT': str(tc_root),
+            'HULL_TOOLCHAINS_MOUNT': str(tc_root),
         }
 
         missing_cfg = subprocess.run(
             ['bash', str(ROOT / 'tests/smoke-cargo-mirror.sh')], cwd=str(workspace),
-            env={**base, 'SANDBOX_CARGO_CONFIG': str(self.work / 'absent.toml')},
+            env={**base, 'HULL_CARGO_CONFIG': str(self.work / 'absent.toml')},
             capture_output=True, text=True, timeout=30,
         )
         self.assertNotEqual(missing_cfg.returncode, 0)
@@ -654,7 +654,7 @@ class SmokeScriptTests(unittest.TestCase):
 
         bad_spec = subprocess.run(
             ['bash', str(ROOT / 'tests/smoke-cargo-mirror.sh'), 'invalid-spec'], cwd=str(workspace),
-            env={**base, 'SANDBOX_CARGO_CONFIG': str(cargo_cfg)},
+            env={**base, 'HULL_CARGO_CONFIG': str(cargo_cfg)},
             capture_output=True, text=True, timeout=30,
         )
         self.assertNotEqual(bad_spec.returncode, 0)
@@ -662,7 +662,7 @@ class SmokeScriptTests(unittest.TestCase):
 
         ok = subprocess.run(
             ['bash', str(ROOT / 'tests/smoke-cargo-mirror.sh')], cwd=str(workspace),
-            env={**base, 'SANDBOX_CARGO_CONFIG': str(cargo_cfg)},
+            env={**base, 'HULL_CARGO_CONFIG': str(cargo_cfg)},
             capture_output=True, text=True, timeout=30,
         )
         self.assertEqual(ok.returncode, 0, ok.stderr)
@@ -681,8 +681,8 @@ class ReadmeTests(unittest.TestCase):
             'recipes/rust.aarch64.json',
             'mirrors/crates-io.json',
             'aarch64',
-            'sandbox-ref-47+',
-            'sandbox-ref-48+',
+            'hull-ref-1+',
+            'hull-ref-1+',
             'podman machine ssh',
             './build.sh',
             '.\\build.ps1',
@@ -691,11 +691,11 @@ class ReadmeTests(unittest.TestCase):
             '--mirror-name',
             '--mirror-default',
             '--no-register-hint',
-            '--container-toolchain add',
-            '--container-toolchain remove rust',
-            '--container-mirror add',
-            '--container-mirror verify crates-io',
-            '--container-mirror remove crates-io',
+            '--hull-toolchain add',
+            '--hull-toolchain remove rust',
+            '--hull-mirror add',
+            '--hull-mirror verify crates-io',
+            '--hull-mirror remove crates-io',
             '/toolchains/rust/env.sh',
             'x86_64-unknown-linux-musl',
             'aarch64-unknown-linux-musl',
@@ -703,8 +703,8 @@ class ReadmeTests(unittest.TestCase):
             'build.rs',
             'procedural macros',
             'CARGO_HOME=/tmp/cargo',
-            '/opt/sandbox-egress/client/cargo.toml',
-            'cargo --config /opt/sandbox-egress/client/cargo.toml',
+            '/opt/hull-egress/client/cargo.toml',
+            'cargo --config /opt/hull-egress/client/cargo.toml',
             'static.rust-lang.org',
             'host CA trust',
             'tests/smoke-rust.sh',
