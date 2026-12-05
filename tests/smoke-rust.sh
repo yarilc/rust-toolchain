@@ -28,11 +28,11 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-toolchains_root=${SANDBOX_TOOLCHAINS_MOUNT:-/toolchains}
+toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 rust_env=$toolchains_root/rust/env.sh
 
 if [[ ! -r "$rust_env" ]]; then
-    fail "rust toolchain is unavailable ($rust_env not found). Register rust-<version>.json with --container-toolchain add on the host (see README.md)."
+    fail "rust toolchain is unavailable ($rust_env not found). Register rust-<version>.json with --hull-toolchain add on the host (see README.md)."
 fi
 
 arch_raw=$(uname -m)

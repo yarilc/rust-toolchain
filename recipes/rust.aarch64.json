@@ -54,7 +54,7 @@
   ],
   "notes": [
     "Builds target aarch64-unknown-linux-musl and link with rust-lld, because the runtime image has no C linker; crates with build scripts or procedural macros need a host C linker and fail.",
-    "In mirror or provider mode, enable crates.io downloads with --container-mirror add <file> (for example the crates-io mirror profile from rust-toolchain), then run cargo --config /opt/sandbox-egress/client/cargo.toml fetch|build."
+    "In mirror or provider mode, enable crates.io downloads with --hull-mirror add <file> (for example the crates-io mirror profile from rust-toolchain), then run cargo --config /opt/hull-egress/client/cargo.toml fetch|build."
   ],
   "check": [
     "cargo",
