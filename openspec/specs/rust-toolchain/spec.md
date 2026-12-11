@@ -2,18 +2,18 @@
 
 ## Purpose
 
-Provides standalone, reproducible Rust (`1.100.0`, musl + `rust-lld`) toolchain recipes (`x86_64` and `aarch64`) and a companion crates.io dependency mirror profile for the shared sandbox toolchain and mirror libraries.
+Provides standalone, reproducible Rust (`1.100.1`, musl + `rust-lld`) toolchain recipes (`x86_64` and `aarch64`) and a companion crates.io dependency mirror profile for the shared sandbox toolchain and mirror libraries.
 
 ## Requirements
 
-### Requirement: Publish a pinned Rust 1.100.0 musl recipe
-The project SHALL publish schema 2 recipes `recipes/rust.x86_64.json` and `recipes/rust.aarch64.json`. Each recipe SHALL pin 5 component extractions from 4 `static.rust-lang.org` `1.100.0` `.tar.xz` archives by SHA-256, expose `bin` and `rust-lld` on `path`, configure `CARGO_HOME`, the musl target, and the `rust-lld` linker env vars, declare `registries: ["crates-io"]` and `default: true`, and keep notes under 300 characters referencing `--hull-mirror add <file>`.
+### Requirement: Publish a pinned Rust 1.100.1 musl recipe
+The project SHALL publish schema 2 recipes `recipes/rust.x86_64.json` and `recipes/rust.aarch64.json`. Each recipe SHALL pin 5 component extractions from 4 `static.rust-lang.org` `1.100.1` `.tar.xz` archives by SHA-256, expose `bin` and `rust-lld` on `path`, configure `CARGO_HOME`, the musl target, and the `rust-lld` linker env vars, declare `registries: ["crates-io"]` and `default: true`, and keep notes under 300 characters referencing `--hull-mirror add <file>`.
 
-#### Scenario: Recipe pins all four Rust 1.100.0 component archives by SHA-256
+#### Scenario: Recipe pins all four Rust 1.100.1 component archives by SHA-256
 - **WHEN** an operator or test inspects `recipes/rust.x86_64.json`
 - **THEN** it conforms to sandbox toolchain schema 2, declares all 5 component `sources` with reviewed `static.rust-lang.org` URLs and SHA-256 digests (`rustc` bin/lib, `cargo`, `rust-std` gnu, `rust-std` musl), sets `CARGO_BUILD_TARGET=x86_64-unknown-linux-musl`, `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, `registries: ["crates-io"]`, `default: true`, and validates under sandbox toolchain policy
 
-#### Scenario: Recipe pins all four Rust 1.100.0 component archives by SHA-256 on aarch64
+#### Scenario: Recipe pins all four Rust 1.100.1 component archives by SHA-256 on aarch64
 - **WHEN** an operator or test inspects `recipes/rust.aarch64.json`
 - **THEN** it conforms to sandbox toolchain schema 2, declares all 5 component `sources` with reviewed `static.rust-lang.org` `aarch64` URLs and SHA-256 digests (`rustc` bin/lib, `cargo`, `rust-std` gnu, `rust-std` musl), exposes `bin` and `lib/rustlib/aarch64-unknown-linux-gnu/bin`, sets `CARGO_BUILD_TARGET=aarch64-unknown-linux-musl`, `CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, `registries: ["crates-io"]`, `default: true`, and validates under sandbox toolchain policy
 
@@ -33,15 +33,15 @@ The project SHALL ship `mirrors/crates-io.json` conforming to sandbox mirror sch
 
 #### Scenario: Default install on Linux or WSL2
 - **WHEN** a non-root operator runs `./build.sh` on `x86_64` with `XDG_CONFIG_HOME` unset
-- **THEN** `~/.config/rust-toolchain` exists with mode `0700`, holds exact byte copies `rust-1.100.0.json` and `crates-io-mirror-1.json`, and leaves no temporary files behind
+- **THEN** `~/.config/rust-toolchain` exists with mode `0700`, holds exact byte copies `rust-1.100.1.json` and `crates-io-mirror-1.json`, and leaves no temporary files behind
 
 #### Scenario: Install on aarch64 or Apple Silicon macOS
 - **WHEN** a non-root operator runs `./build.sh --arch aarch64` or `./build.sh --arch arm64` (or runs `./build.sh` natively on an `arm64`/`aarch64` host, or `.\build.ps1 -Arch aarch64` / `-Arch arm64`)
-- **THEN** the output directory holds exact byte copies of `recipes/rust.aarch64.json` as `rust-1.100.0.json` and `mirrors/crates-io.json` as `crates-io-mirror-1.json`, and leaves no temporary files behind
+- **THEN** the output directory holds exact byte copies of `recipes/rust.aarch64.json` as `rust-1.100.1.json` and `mirrors/crates-io.json` as `crates-io-mirror-1.json`, and leaves no temporary files behind
 
 #### Scenario: Default install on Windows
 - **WHEN** an operator runs `.\build.ps1` on `x86_64` from Windows PowerShell 5.1 or PowerShell 7 with the kit on a local drive
-- **THEN** `%LOCALAPPDATA%\rust-toolchain` holds `rust-1.100.0.json` and `crates-io-mirror-1.json` (LF, UTF-8 without BOM) without using the Podman machine
+- **THEN** `%LOCALAPPDATA%\rust-toolchain` holds `rust-1.100.1.json` and `crates-io-mirror-1.json` (LF, UTF-8 without BOM) without using the Podman machine
 
 #### Scenario: Custom mirror name and default flag
 - **WHEN** an operator passes `--mirror-name corporate-crates --mirror-default` (or PowerShell equivalents)
@@ -90,7 +90,7 @@ The project SHALL provide LF-encoded `tests/smoke-rust.sh` and `tests/smoke-carg
 
 #### Scenario: Offline Rust smoke test passes
 - **WHEN** a developer runs `bash tests/smoke-rust.sh` inside an offline sandbox session on `x86_64` or `aarch64` with `rust` registered
-- **THEN** it reads the architecture-matched recipe, verifies `1.100.0`, `rust-lld`, `CARGO_HOME=/tmp/cargo`, `CARGO_BUILD_TARGET=<arch>-unknown-linux-musl`, and `CARGO_TARGET_<ARCH>_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, creates and builds a temporary crate with `cargo build --offline`, runs the compiled musl binary printing `Hello, world!`, exits `0`, and removes its temporary directory
+- **THEN** it reads the architecture-matched recipe, verifies `1.100.1`, `rust-lld`, `CARGO_HOME=/tmp/cargo`, `CARGO_BUILD_TARGET=<arch>-unknown-linux-musl`, and `CARGO_TARGET_<ARCH>_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, creates and builds a temporary crate with `cargo build --offline`, runs the compiled musl binary printing `Hello, world!`, exits `0`, and removes its temporary directory
 
 #### Scenario: Offline smoke test reports missing toolchain
 - **WHEN** `bash tests/smoke-rust.sh` runs in a session where `/toolchains/rust/env.sh` is absent

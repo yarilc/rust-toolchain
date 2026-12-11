@@ -113,7 +113,7 @@ Invoke-TestCase 'Default install writes exact recipe and mirror files and separa
     $r = Invoke-BuildScript $buildScript '-Arch x86_64' @{ LOCALAPPDATA = $localAppData }
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
     $outDir = Join-Path $localAppData 'rust-toolchain'
-    $rustOut = Join-Path $outDir 'rust-1.100.0.json'
+    $rustOut = Join-Path $outDir 'rust-1.100.1.json'
     $mirrorOut = Join-Path $outDir 'crates-io-mirror-1.json'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes($rustOut)) $expectedRust 'rust bytes differ'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes($mirrorOut)) $expectedMirror 'mirror bytes differ'
@@ -131,7 +131,7 @@ Invoke-TestCase 'Custom -RecipeDir with spaces and apostrophe quotes properly' {
     $outDir = Join-Path $work "operator's rust dir"
     $r = Invoke-BuildScript $buildScript ('-Arch amd64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
-    Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'rust-1.100.0.json') -PathType Leaf) 'rust missing'
+    Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'rust-1.100.1.json') -PathType Leaf) 'rust missing'
     Confirm-Condition (Test-Path -LiteralPath (Join-Path $outDir 'crates-io-mirror-1.json') -PathType Leaf) 'mirror missing'
     Confirm-Condition ($r.Stdout.Contains("operator''s rust dir")) ('apostrophe not doubled: ' + $r.Stdout)
 }
@@ -140,12 +140,12 @@ Invoke-TestCase 'Atomic reinstall replaces both stale files cleanly' {
     param($work)
     $outDir = Join-Path $work 'out'
     [void][IO.Directory]::CreateDirectory($outDir)
-    foreach ($name in @('rust-1.100.0.json', 'crates-io-mirror-1.json')) {
+    foreach ($name in @('rust-1.100.1.json', 'crates-io-mirror-1.json')) {
         [IO.File]::WriteAllText((Join-Path $outDir $name), '{"stale": true}')
     }
     $r = Invoke-BuildScript $buildScript ('-Arch x64 -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
-    Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rust-1.100.0.json'))) $expectedRust 'rust stale'
+    Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rust-1.100.1.json'))) $expectedRust 'rust stale'
     Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'crates-io-mirror-1.json'))) $expectedMirror 'mirror stale'
     $files = @(Get-ChildItem -LiteralPath $outDir -Force | ForEach-Object { $_.Name })
     Confirm-Condition ($files.Count -eq 2) ('leftover files: ' + ($files -join ', '))
@@ -157,7 +157,7 @@ Invoke-TestCase 'aarch64 and arm64 install exact aarch64 recipe and mirror profi
         $outDir = Join-Path $work ('out-' + $requested)
         $r = Invoke-BuildScript $buildScript ('-Arch ' + $requested + ' -RecipeDir ' + (ConvertTo-PsLiteral $outDir))
         Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ' for ' + $requested + ': ' + $r.Stderr)
-        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rust-1.100.0.json'))) $expectedRustArm64 ('rust aarch64 bytes differ for ' + $requested)
+        Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'rust-1.100.1.json'))) $expectedRustArm64 ('rust aarch64 bytes differ for ' + $requested)
         Confirm-ByteEqual ([IO.File]::ReadAllBytes((Join-Path $outDir 'crates-io-mirror-1.json'))) $expectedMirror ('mirror bytes differ for ' + $requested)
         Confirm-Condition ($r.Stdout.Contains('; aarch64;')) ('missing aarch64 in stdout: ' + $r.Stdout)
         $files = @(Get-ChildItem -LiteralPath $outDir -Force | ForEach-Object { $_.Name })

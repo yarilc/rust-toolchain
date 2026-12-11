@@ -1,36 +1,36 @@
 {
   "schema": 2,
   "name": "rust",
-  "version": "1.100.0",
+  "version": "1.100.1",
   "sources": [
     {
-      "url": "https://static.rust-lang.org/dist/rustc-1.100.0-x86_64-unknown-linux-gnu.tar.xz",
-      "sha256": "f1d0b1dec81dab6f523cd098507763487b0d4bd7fd2c87582f154128719be03b",
-      "path": "rustc-1.100.0-x86_64-unknown-linux-gnu/rustc/bin",
+      "url": "https://static.rust-lang.org/dist/rustc-1.100.1-x86_64-unknown-linux-gnu.tar.xz",
+      "sha256": "e8e8f0a79da23a7526aea34f2da59e96ea8f51e4ef5e5a3831f71f41e63a495e",
+      "path": "rustc-1.100.1-x86_64-unknown-linux-gnu/rustc/bin",
       "target": "bin"
     },
     {
-      "url": "https://static.rust-lang.org/dist/rustc-1.100.0-x86_64-unknown-linux-gnu.tar.xz",
-      "sha256": "f1d0b1dec81dab6f523cd098507763487b0d4bd7fd2c87582f154128719be03b",
-      "path": "rustc-1.100.0-x86_64-unknown-linux-gnu/rustc/lib",
+      "url": "https://static.rust-lang.org/dist/rustc-1.100.1-x86_64-unknown-linux-gnu.tar.xz",
+      "sha256": "e8e8f0a79da23a7526aea34f2da59e96ea8f51e4ef5e5a3831f71f41e63a495e",
+      "path": "rustc-1.100.1-x86_64-unknown-linux-gnu/rustc/lib",
       "target": "lib"
     },
     {
-      "url": "https://static.rust-lang.org/dist/cargo-1.100.0-x86_64-unknown-linux-gnu.tar.xz",
-      "sha256": "7e29ce07d7c6e92d1826870575ba27d57fff6cb3e754aa57d99099cb88fab35d",
-      "path": "cargo-1.100.0-x86_64-unknown-linux-gnu/cargo/bin",
+      "url": "https://static.rust-lang.org/dist/cargo-1.100.1-x86_64-unknown-linux-gnu.tar.xz",
+      "sha256": "f0a81f7ea2e3238e85fadb3b9f5bc03111ed368697a04dd350567f6ed836d638",
+      "path": "cargo-1.100.1-x86_64-unknown-linux-gnu/cargo/bin",
       "target": "bin"
     },
     {
-      "url": "https://static.rust-lang.org/dist/rust-std-1.100.0-x86_64-unknown-linux-gnu.tar.xz",
-      "sha256": "4591b6486594ded52ecd6135db95bf9355bbd3ca7a380888b141528bbcf9a5d4",
-      "path": "rust-std-1.100.0-x86_64-unknown-linux-gnu/rust-std-x86_64-unknown-linux-gnu/lib",
+      "url": "https://static.rust-lang.org/dist/rust-std-1.100.1-x86_64-unknown-linux-gnu.tar.xz",
+      "sha256": "27c6ff8ce7d6a968dc98c74e0c214a92a1e7b61d7c2b027189040bc649a4bdc1",
+      "path": "rust-std-1.100.1-x86_64-unknown-linux-gnu/rust-std-x86_64-unknown-linux-gnu/lib",
       "target": "lib"
     },
     {
-      "url": "https://static.rust-lang.org/dist/rust-std-1.100.0-x86_64-unknown-linux-musl.tar.xz",
-      "sha256": "9d5211bc7b40195f9700a6f9133831832a32f50d0e2a2c0ae8af801e7656de5c",
-      "path": "rust-std-1.100.0-x86_64-unknown-linux-musl/rust-std-x86_64-unknown-linux-musl/lib",
+      "url": "https://static.rust-lang.org/dist/rust-std-1.100.1-x86_64-unknown-linux-musl.tar.xz",
+      "sha256": "077a34ee391534782ff4b33e7d47f9517f694b92ae7c60e2a8526cce043da8ad",
+      "path": "rust-std-1.100.1-x86_64-unknown-linux-musl/rust-std-x86_64-unknown-linux-musl/lib",
       "target": "lib"
     }
   ],
