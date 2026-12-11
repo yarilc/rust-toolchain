@@ -1,0 +1,1 @@
+{"name": "rust-toolchain", "smoke": ["tests/smoke-rust.sh"]}

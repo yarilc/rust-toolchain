@@ -12,3 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 First stable release. Pinned components:
 
 - Rust 1.100.1: rustc, cargo, rust-std for gnu and musl targets (SHA-256 pinned)
+
+### Release process
+
+- Published as a GitHub Release with reproducible source archives, `SHA256SUMS` and build provenance attestations, gated by kit CI and the operator smoke record `release-smoke.json` (x86_64 and aarch64).
