@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "runs": [
+    {
+      "arch": "x86_64",
+      "commit": "567a5492e8b055c80d26fdd9f8a4e77b10a0c9ff",
+      "date": "2026-12-11",
+      "operator": "yarilc",
+      "host": "Windows 11 x86_64, Podman machine",
+      "tests": {
+        "tests/smoke-rust.sh": "pass"
+      }
+    },
+    {
+      "arch": "aarch64",
+      "commit": "567a5492e8b055c80d26fdd9f8a4e77b10a0c9ff",
+      "date": "2026-12-12",
+      "operator": "yarilc",
+      "host": "r2m6 (macOS Apple Silicon, Podman machine)",
+      "tests": {
+        "tests/smoke-rust.sh": "pass"
+      }
+    }
+  ]
+}
