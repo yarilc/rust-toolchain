@@ -238,6 +238,25 @@ Invoke-TestCase 'Kit cloned directly under home parent uses tests directory for 
     Confirm-Condition ($r.Stdout.Contains($expectedLoc)) ('expected tests register dir: ' + $r.Stdout)
 }
 
+Invoke-TestCase 'Kit placed directly under home without tests directory is refused before writing' {
+    param($work)
+    $fakeHome = Join-Path $work 'home'
+    $kitCopy = Join-Path $fakeHome 'rust-toolchain-v1.0.0'
+    $recipesCopy = Join-Path $kitCopy 'recipes'
+    $mirrorsCopy = Join-Path $kitCopy 'mirrors'
+    [void][IO.Directory]::CreateDirectory($recipesCopy)
+    [void][IO.Directory]::CreateDirectory($mirrorsCopy)
+    Copy-Item -LiteralPath $buildScript -Destination (Join-Path $kitCopy 'build.ps1')
+    Copy-Item -LiteralPath $rustRecipe -Destination (Join-Path $recipesCopy 'rust.x86_64.json')
+    Copy-Item -LiteralPath $mirrorFile -Destination (Join-Path $mirrorsCopy 'crates-io.json')
+    $localAppData = Join-Path (Join-Path $fakeHome 'AppData') 'Local'
+    $r = Invoke-BuildScript (Join-Path $kitCopy 'build.ps1') '-Arch x86_64' @{ LOCALAPPDATA = $localAppData }
+    Confirm-Condition ($r.Code -ne 0) 'expected refusal without a tests directory'
+    $expected = 'the kit has no tests directory (' + (Join-Path $kitCopy 'tests') + '); move the kit into a subdirectory such as C:\Kits\ and run the build again'
+    Confirm-Condition ($r.Stderr.Contains($expected)) ('missing relocation guidance: ' + $r.Stderr)
+    Confirm-Condition (-not (Test-Path -LiteralPath (Join-Path $localAppData 'rust-toolchain'))) 'recipe directory written'
+}
+
 Invoke-TestCase 'Custom -MirrorName, -MirrorDefault, and -NoRegisterHint preserve artifact_bases with LF UTF-8 no BOM' {
     param($work)
     $outDir = Join-Path $work 'custom-mirror'
