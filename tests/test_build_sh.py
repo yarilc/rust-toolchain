@@ -681,8 +681,7 @@ class ReadmeTests(unittest.TestCase):
             'recipes/rust.aarch64.json',
             'mirrors/crates-io.json',
             'aarch64',
-            'hull-ref-1+',
-            'hull-ref-1+',
+            'hull-opal',
             'podman machine ssh',
             './build.sh',
             '.\\build.ps1',
@@ -714,6 +713,7 @@ class ReadmeTests(unittest.TestCase):
         ):
             with self.subTest(expected=expected):
                 self.assertIn(expected, text)
+        self.assertNotIn('hull-ref-', text)
         self.assertNotIn('cd ~ &&', text)
         self.assertNotIn('cd "$HOME" &&', text)
 
