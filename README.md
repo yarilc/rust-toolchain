@@ -2,7 +2,7 @@
 
 A zero-build Rust toolchain kit providing Rust `1.100.1` (`rustc`, `cargo`, `rust-std` gnu + musl, and `rust-lld`) and the companion crates.io dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
 
-The recipes pin 5 component extractions across 4 official `static.rust-lang.org` `.tar.xz` archives per architecture by SHA-256 without building any image on the host. Each configures `CARGO_HOME=/tmp/cargo`, `CARGO_BUILD_TARGET=<arch>-unknown-linux-musl` (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`), `CARGO_TARGET_<ARCH>_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, `"registries": ["crates-io"]`, and `"default": true`.
+The recipes pin 5 component extractions across 4 official `static.rust-lang.org` `.tar.xz` archives per architecture by SHA-256 without building any image on the host. Each configures `CARGO_HOME=/hull-cache/cargo`, `CARGO_BUILD_TARGET=<arch>-unknown-linux-musl` (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`), `CARGO_TARGET_<ARCH>_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, `"registries": ["crates-io"]`, and `"default": true`.
 
 ## Architecture status
 
@@ -44,6 +44,7 @@ Prerequisites:
   podman info --format '{{.Host.Security.Rootless}}'   # must print: true
   ```
 - a configured sandbox wrapper (`--hull-setup`);
+- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps `CARGO_HOME` (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Python 3 (also required by the sandbox wrappers);
 - on standalone WSL2, keep the kit and the recipe directory on the native WSL2 Linux filesystem (`~/...`, `~/.config/...`) rather than under `/mnt/c` (`drvfs`);
 - HTTPS access to `static.rust-lang.org` during toolchain registration only so `--hull-toolchain add` can fetch and SHA-256-verify the 4 pinned archives once each (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`);
@@ -107,6 +108,7 @@ Use this workflow from Windows PowerShell when the sandbox runs in Podman Deskto
 
 Prerequisites:
 - a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`);
+- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps `CARGO_HOME` (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - the kit and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
 - HTTPS access to `static.rust-lang.org` from the machine during registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup` and run `podman machine stop`, `podman machine set --import-native-ca`, `podman machine start` once).
@@ -163,6 +165,7 @@ Use this workflow from a native macOS terminal (`zsh` or `bash`) on Apple Silico
 
 Prerequisites:
 - a running rootless Podman Machine (`podman machine list`) and a configured macOS sandbox wrapper (`--hull-install` / `--hull-setup`);
+- a Hull release whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps `CARGO_HOME` (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Python 3 on macOS (also required by the sandbox wrapper);
 - keep the kit and `--recipe-dir` under a host path shared with the Podman Machine (such as `~/kits/rust-toolchain-v1.0.0` and the default `~/.config/rust-toolchain`), outside every sandbox workspace;
 - HTTPS access to `static.rust-lang.org` from the Podman Machine during toolchain registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup` and import your CA into the Podman Machine).
@@ -201,9 +204,11 @@ Once registered, `rust` appears in `/toolchains/toolchains.md` and is added to `
 ```
 
 Environment variables configured by the recipes:
-- `CARGO_HOME=/tmp/cargo`
+- `CARGO_HOME=/hull-cache/cargo`
 - `x86_64`: `CARGO_BUILD_TARGET=x86_64-unknown-linux-musl` and `CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`
 - `aarch64`: `CARGO_BUILD_TARGET=aarch64-unknown-linux-musl` and `CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`
+
+**Where Cargo writes:** `CARGO_HOME` is in `/hull-cache`, the session's guest cache: private to the project and state directory, kept across sessions (on Windows and macOS, until the Podman Machine is recreated), and mounted `noexec`. The registry index, downloaded crates and git checkouts are found again by later sessions of the same project, instead of filling the session's small `/tmp`. Builds still go to the project's `target/` directory. Programs installed with `cargo install` land in `/hull-cache/cargo/bin` and cannot run from there, because the toolchain library does not support self-installed tools. From the host, `--hull-cache list` shows the cache, and `--hull-cache prune --project`, run from the project directory, removes it while no session of the project uses it.
 
 **musl + `rust-lld` model (no C linker in runtime image):**
 - The sandbox runtime image intentionally omits `gcc` and a system C linker. Builds target `x86_64-unknown-linux-musl` (on `x86_64`) or `aarch64-unknown-linux-musl` (on `aarch64`) and link with `rust-lld`, allowing pure-Rust binaries and libraries to compile and execute completely offline.
@@ -250,7 +255,8 @@ Update the clone with `git pull`. Build and register from the clone as an operat
 Run inside a sandbox session started from the clone (or any writable project directory holding it):
 
 ```bash
-# Offline session: verifies rustc, cargo, rust-lld, env vars, and offline
+# Offline session: verifies HULL_CACHE_DIR and HULL_SCRATCH_DIR, rustc, cargo,
+# rust-lld, env vars, and offline
 # musl cargo build + binary execution
 bash tests/smoke-rust.sh
 

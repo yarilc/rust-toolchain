@@ -39,6 +39,12 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# The recipe keeps CARGO_HOME in /hull-cache, which Hull sessions provide, with
+# /hull-scratch, from the release that added them.
+if [[ "${HULL_CACHE_DIR:-}" != /hull-cache || "${HULL_SCRATCH_DIR:-}" != /hull-scratch ]]; then
+    fail 'requires a Hull release whose sessions set HULL_CACHE_DIR=/hull-cache and HULL_SCRATCH_DIR=/hull-scratch; see the README prerequisites'
+fi
+
 toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 rust_env=$toolchains_root/rust/env.sh
 
@@ -60,6 +66,8 @@ grep -q 'replace-with = "hull-mirror"' "$cargo_config" \
 grep -q 'registry = "sparse+http://127\.0\.0\.1:18081/mirror/' "$cargo_config" \
     || fail "$cargo_config does not point at the local sandbox sparse mirror."
 
+# A fresh CARGO_HOME (below), so that crates already in the persistent /hull-cache
+# registry cannot satisfy the fetch without the mirror.
 work=$(mktemp -d "$PWD/.cargo-mirror-smoke.XXXXXX") || fail "Could not create a temporary directory in $PWD."
 mkdir -p -- "$work/cargo-home" "$work/app/src"
 
