@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Offline smoke test for the Rust sandbox toolchain inside a sandbox session.
 #
-# Run inside an offline sandbox session from a writable workspace directory:
+# Run inside an offline sandbox session from a writable workspace directory, in a
+# Hull release whose sessions provide /hull-cache and /hull-scratch:
 #   bash tests/smoke-rust.sh
 set -Eeuo pipefail
 
@@ -28,6 +29,12 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+# The recipe keeps CARGO_HOME in /hull-cache, which Hull sessions provide, with
+# /hull-scratch, from the release that added them.
+if [[ "${HULL_CACHE_DIR:-}" != /hull-cache || "${HULL_SCRATCH_DIR:-}" != /hull-scratch ]]; then
+    fail 'requires a Hull release whose sessions set HULL_CACHE_DIR=/hull-cache and HULL_SCRATCH_DIR=/hull-scratch; see the README prerequisites'
+fi
+
 toolchains_root=${HULL_TOOLCHAINS_MOUNT:-/toolchains}
 rust_env=$toolchains_root/rust/env.sh
 
@@ -63,8 +70,8 @@ for cmd in rustc cargo rust-lld; do
     command -v "$cmd" >/dev/null 2>&1 || fail "$cmd is not on PATH after sourcing $rust_env."
 done
 
-[[ "${CARGO_HOME:-}" == '/tmp/cargo' ]] \
-    || fail "Expected CARGO_HOME=/tmp/cargo, got: ${CARGO_HOME:-<unset>}"
+[[ "${CARGO_HOME:-}" == '/hull-cache/cargo' ]] \
+    || fail "Expected CARGO_HOME=/hull-cache/cargo, got: ${CARGO_HOME:-<unset>}"
 [[ "${CARGO_BUILD_TARGET:-}" == "$expected_target" ]] \
     || fail "Expected CARGO_BUILD_TARGET=$expected_target, got: ${CARGO_BUILD_TARGET:-<unset>}"
 actual_linker=${!expected_linker_var:-}

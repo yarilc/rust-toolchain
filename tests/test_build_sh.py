@@ -13,6 +13,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 KIT = 'rust-toolchain'
 VERSION = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+# The variables of a Hull session that provides the guest cache and scratch.
+SESSION = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
+           'HULL_CACHE_DIR': '/hull-cache', 'HULL_SCRATCH_DIR': '/hull-scratch'}
 MAINTAINERS = '\n## Maintainers: working from a clone\n'
 BUILD_SH = ROOT / 'build.sh'
 RUST_RECIPE = ROOT / 'recipes/rust.x86_64.json'
@@ -72,7 +75,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
         self.assertIs(recipe['default'], True)
         self.assertEqual(recipe['path'], ['bin', 'lib/rustlib/x86_64-unknown-linux-gnu/bin'])
         self.assertEqual(recipe['env'], {
-            'CARGO_HOME': {'value': '/tmp/cargo'},
+            'CARGO_HOME': {'value': '/hull-cache/cargo'},
             'CARGO_BUILD_TARGET': {'value': 'x86_64-unknown-linux-musl'},
             'CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER': {'value': 'rust-lld'},
         })
@@ -102,6 +105,16 @@ class RecipeAndMirrorTests(unittest.TestCase):
         self.assertTrue(any('rust-lld' in note and 'musl' in note for note in recipe['notes']))
         self.assertTrue(any('--hull-mirror add <file>' in note for note in recipe['notes']))
 
+    def test_recipes_keep_data_off_memory_and_home_storage(self):
+        # toolchain-kit-storage: caches go to /hull-cache, executed data to /hull-scratch.
+        for path in (RUST_RECIPE, RUST_ARM64_RECIPE):
+            recipe = json.loads(path.read_text(encoding='utf-8'))
+            self.assertNotIn('TMPDIR', recipe['env'], f'{path.name} sets TMPDIR')
+            for name, item in recipe['env'].items():
+                with self.subTest(recipe=path.name, variable=name):
+                    self.assertNotRegex(item.get('value', ''), r'(^|[\s=:])(/tmp|/var/tmp|/hull-home)(/|:|\s|$)',
+                                        f'{path.name}: {name} names /tmp, /var/tmp or /hull-home')
+
     def test_rust_aarch64_recipe_is_pinned_schema_2_with_five_sources(self):
         recipe = json.loads(RUST_ARM64_RECIPE.read_text(encoding='utf-8'))
         self.assertEqual(recipe['schema'], 2)
@@ -110,7 +123,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
         self.assertIs(recipe['default'], True)
         self.assertEqual(recipe['path'], ['bin', 'lib/rustlib/aarch64-unknown-linux-gnu/bin'])
         self.assertEqual(recipe['env'], {
-            'CARGO_HOME': {'value': '/tmp/cargo'},
+            'CARGO_HOME': {'value': '/hull-cache/cargo'},
             'CARGO_BUILD_TARGET': {'value': 'aarch64-unknown-linux-musl'},
             'CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER': {'value': 'rust-lld'},
         })
@@ -606,7 +619,7 @@ class SmokeScriptTests(unittest.TestCase):
         os.chmod(fake_cargo, 0o755)
 
         (tc_root / 'rust/env.sh').write_text(
-            "export CARGO_HOME='/tmp/cargo'\n"
+            "export CARGO_HOME='/hull-cache/cargo'\n"
             f"export CARGO_BUILD_TARGET='{target}'\n"
             f"export {linker_var}='rust-lld'\n"
             f"export PATH='{rust_bin}:{lld_bin}':\"$PATH\"\n",
@@ -617,7 +630,7 @@ class SmokeScriptTests(unittest.TestCase):
     def test_smoke_rust_reports_missing_toolchain_with_no_leftovers(self):
         workspace = self.work / 'ws-missing'
         workspace.mkdir()
-        env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'HULL_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
+        env = {**SESSION, 'HULL_TOOLCHAINS_MOUNT': str(self.work / 'missing')}
         result = subprocess.run(['bash', str(ROOT / 'tests/smoke-rust.sh')], cwd=str(workspace),
                                 env=env, capture_output=True, text=True, timeout=30)
         self.assertNotEqual(result.returncode, 0)
@@ -637,6 +650,7 @@ class SmokeScriptTests(unittest.TestCase):
                 workspace = self.work / f'ws-ok-{arch}'
                 workspace.mkdir()
                 env = {
+                    **SESSION,
                     'PATH': f"{fake_bin}:{os.environ.get('PATH', '/usr/bin:/bin')}",
                     'HULL_TOOLCHAINS_MOUNT': str(tc_root),
                 }
@@ -645,6 +659,22 @@ class SmokeScriptTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn('Rust offline smoke test passed (rust 1.100.1).', result.stdout)
                 self.assertEqual(list(workspace.iterdir()), [])
+
+    def test_smoke_tests_require_hull_cache_and_scratch(self):
+        tc_root = self.make_fake_toolchain()
+        workspace = self.work / 'ws-guard'
+        workspace.mkdir()
+        for script in ('tests/smoke-rust.sh', 'tests/smoke-cargo-mirror.sh'):
+            for missing in ('HULL_CACHE_DIR', 'HULL_SCRATCH_DIR'):
+                with self.subTest(script=script, missing=missing):
+                    env = {**SESSION, 'HULL_TOOLCHAINS_MOUNT': str(tc_root)}
+                    del env[missing]
+                    result = subprocess.run(['bash', str(ROOT / script)], cwd=str(workspace),
+                                            env=env, capture_output=True, text=True, timeout=30)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn('HULL_CACHE_DIR=/hull-cache and HULL_SCRATCH_DIR=/hull-scratch', result.stderr)
+                    self.assertIn('README prerequisites', result.stderr)
+                    self.assertEqual(list(workspace.iterdir()), [])
 
     def test_smoke_cargo_mirror_checks_config_and_cleans_up(self):
         tc_root = self.make_fake_toolchain()
@@ -659,7 +689,7 @@ class SmokeScriptTests(unittest.TestCase):
             encoding='utf-8',
         )
         base = {
-            'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
+            **SESSION,
             'HULL_TOOLCHAINS_MOUNT': str(tc_root),
         }
 
@@ -720,7 +750,7 @@ class ReadmeTests(unittest.TestCase):
             'rust-lld',
             'build.rs',
             'procedural macros',
-            'CARGO_HOME=/tmp/cargo',
+            'CARGO_HOME=/hull-cache/cargo',
             '/opt/hull-egress/client/cargo.toml',
             'cargo --config /opt/hull-egress/client/cargo.toml',
             'static.rust-lang.org',

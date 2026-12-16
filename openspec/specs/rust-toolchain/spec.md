@@ -7,7 +7,7 @@ Provides standalone, reproducible Rust (`1.100.1`, musl + `rust-lld`) toolchain 
 ## Requirements
 
 ### Requirement: Publish a pinned Rust 1.100.1 musl recipe
-The project SHALL publish schema 2 recipes `recipes/rust.x86_64.json` and `recipes/rust.aarch64.json`. Each recipe SHALL pin 5 component extractions from 4 `static.rust-lang.org` `1.100.1` `.tar.xz` archives by SHA-256, expose `bin` and `rust-lld` on `path`, configure `CARGO_HOME`, the musl target, and the `rust-lld` linker env vars, declare `registries: ["crates-io"]` and `default: true`, and keep notes under 300 characters referencing `--hull-mirror add <file>`.
+The project SHALL publish schema 2 recipes `recipes/rust.x86_64.json` and `recipes/rust.aarch64.json`. Each recipe SHALL pin 5 component extractions from 4 `static.rust-lang.org` `1.100.1` `.tar.xz` archives by SHA-256, expose `bin` and `rust-lld` on `path`, configure `CARGO_HOME=/hull-cache/cargo`, the musl target, and the `rust-lld` linker env vars, declare `registries: ["crates-io"]` and `default: true`, and keep notes under 300 characters referencing `--hull-mirror add <file>`.
 
 #### Scenario: Recipe pins all four Rust 1.100.1 component archives by SHA-256
 - **WHEN** an operator or test inspects `recipes/rust.x86_64.json`
@@ -75,7 +75,7 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 - **THEN** no registration command is printed
 
 ### Requirement: Document operator workflows across host platforms
-`README.md` SHALL cover native Linux, standalone WSL2, Windows Podman Machine, and macOS Apple Silicon Podman Machine (Model B native terminal workflow, `hull-ref-1+` / `hull-ref-1+`). It SHALL document prerequisites, `build.sh` and `build.ps1`, separate optional crates.io mirror registration (never from `~`), the musl + `rust-lld` model (and C-linker limitation), `cargo --config /opt/hull-egress/client/cargo.toml`, and both smoke tests.
+`README.md` SHALL cover native Linux, standalone WSL2, Windows Podman Machine, and macOS Apple Silicon Podman Machine (Model B native terminal workflow). It SHALL document prerequisites, including the Hull release it needs (sessions that set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, without naming a `hull-ref-N` tag) and where Cargo keeps `CARGO_HOME`, `build.sh` and `build.ps1`, separate optional crates.io mirror registration (never from `~`), the musl + `rust-lld` model (and C-linker limitation), `cargo --config /opt/hull-egress/client/cargo.toml`, and both smoke tests.
 
 #### Scenario: Operator follows README on Linux, WSL2, or Windows
 - **WHEN** an operator follows `README.md` for their host platform
@@ -83,18 +83,22 @@ Unless `--no-register-hint`/`-NoRegisterHint` is given, each script SHALL print 
 
 #### Scenario: Operator checks macOS Apple Silicon status
 - **WHEN** an operator reads the macOS section of `README.md`
-- **THEN** it shows that `recipes/rust.aarch64.json` is reviewed and pinned, guides running `./build.sh` and the printed sandbox wrapper commands directly from a native macOS terminal (`hull-ref-1+` managed command and `hull-ref-1+` SELinux-compatible toolchain extraction) without manually SSHing into the Podman Machine, explains Podman Machine path sharing (`$HOME`), host CA trust behind TLS-intercepting proxies, and notes that recreating the Podman Machine requires re-registering `rust` and optionally `crates-io`
+- **THEN** it shows that `recipes/rust.aarch64.json` is reviewed and pinned, guides running `./build.sh` and the printed sandbox wrapper commands directly from a native macOS terminal (managed command and SELinux-compatible toolchain extraction) without manually SSHing into the Podman Machine, explains Podman Machine path sharing (`$HOME`), host CA trust behind TLS-intercepting proxies, and notes that recreating the Podman Machine requires re-registering `rust` and optionally `crates-io`
 
 ### Requirement: Verify Rust offline and Cargo mirror in a session
-The project SHALL provide LF-encoded `tests/smoke-rust.sh` and `tests/smoke-cargo-mirror.sh`. `tests/smoke-rust.sh` SHALL verify `/toolchains/rust/env.sh`, pinned `rustc`/`cargo` versions, `rust-lld`, architecture-matched musl env vars, and offline musl build + execution, cleaning up on exit. `tests/smoke-cargo-mirror.sh` SHALL verify `/opt/hull-egress/client/cargo.toml` and `cargo --config` fetch and offline musl build through the local mirror on `x86_64` and `aarch64`.
+The project SHALL provide LF-encoded `tests/smoke-rust.sh` and `tests/smoke-cargo-mirror.sh`. Both SHALL first require `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`. `tests/smoke-rust.sh` SHALL verify `/toolchains/rust/env.sh`, pinned `rustc`/`cargo` versions, `rust-lld`, architecture-matched musl env vars, and offline musl build + execution, cleaning up on exit. `tests/smoke-cargo-mirror.sh` SHALL verify `/opt/hull-egress/client/cargo.toml` and `cargo --config` fetch and offline musl build through the local mirror on `x86_64` and `aarch64`.
 
 #### Scenario: Offline Rust smoke test passes
 - **WHEN** a developer runs `bash tests/smoke-rust.sh` inside an offline sandbox session on `x86_64` or `aarch64` with `rust` registered
-- **THEN** it reads the architecture-matched recipe, verifies `1.100.1`, `rust-lld`, `CARGO_HOME=/tmp/cargo`, `CARGO_BUILD_TARGET=<arch>-unknown-linux-musl`, and `CARGO_TARGET_<ARCH>_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, creates and builds a temporary crate with `cargo build --offline`, runs the compiled musl binary printing `Hello, world!`, exits `0`, and removes its temporary directory
+- **THEN** it reads the architecture-matched recipe, verifies `1.100.1`, `rust-lld`, `CARGO_HOME=/hull-cache/cargo`, `CARGO_BUILD_TARGET=<arch>-unknown-linux-musl`, and `CARGO_TARGET_<ARCH>_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, creates and builds a temporary crate with `cargo build --offline`, runs the compiled musl binary printing `Hello, world!`, exits `0`, and removes its temporary directory
 
 #### Scenario: Offline smoke test reports missing toolchain
 - **WHEN** `bash tests/smoke-rust.sh` runs in a session where `/toolchains/rust/env.sh` is absent
 - **THEN** it exits nonzero naming `rust` with a diagnostic pointing to `README.md` and leaves no temporary directory behind
+
+#### Scenario: Smoke test in a session of an older Hull
+- **WHEN** `bash tests/smoke-rust.sh` or `bash tests/smoke-cargo-mirror.sh` runs in a session without `HULL_CACHE_DIR=/hull-cache` or `HULL_SCRATCH_DIR=/hull-scratch`
+- **THEN** it exits nonzero before using the toolchain, with a message naming both variables and the README prerequisites, and leaves no file behind
 
 #### Scenario: Mirror smoke test fetches and builds a crates.io dependency
 - **WHEN** a developer runs `bash tests/smoke-cargo-mirror.sh [crate@version]` in a `mirror` or `provider` session with an active crates.io mirror profile
