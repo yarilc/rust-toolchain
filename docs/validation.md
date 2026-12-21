@@ -55,3 +55,39 @@ log.
 - Candidate `v1.1.0` packaging and operator smokes on `x86_64` and `aarch64`
   (covering `move-kit-caches-to-hull-cache` under Hull `v1.2.0`) when the user
   starts the next kit release.
+
+## Release v1.1.0 candidate (2026-12-21)
+
+Release candidate preparation on branch `prepare-v1.1.0` (edit commit
+`b8ecac5`). The previous documentation update on `main` (`9ba5d053f9e1`)
+passed hosted GitHub Actions `ci.yml` (`verify`, run `50848702661`, attempt 1).
+
+### Changes
+
+- Bumped `VERSION` from `1.0.0` to `1.1.0`, promoted `## [Unreleased]` in
+  `CHANGELOG.md` to `## [1.1.0] - 2026-12-21` with pinned components, and
+  updated `README.md` and `tests/build_ps1_tests.ps1` to `1.1.0`.
+- Left `release-smoke.json` unchanged pending operator smoke runs on `x86_64`
+  and `aarch64` against the merged candidate commit.
+
+### Verification
+
+Unit tests and metadata/packaging checks ran in a `Gemini Hydrogen` subagent
+from a prepared script with its own scratch directory and log; every result
+was verified directly against the log.
+
+| Check | Result |
+| --- | --- |
+| `package_kit.py --check-version`, `--check-tag v1.1.0`, `--extract-notes 1.1.0`, `--report-smoke` | Pass (`rust-toolchain 1.1.0`, `v1.1.0`; `--report-smoke` notes `release-smoke.json` does not yet record `1.1.0`) |
+| Reproducible packaging dry-run (`v1.1.0` x2 + `sha256sum -c` + `cmp SHA256SUMS`, 9 files) | Pass |
+| Host unit tests (`test_build_sh` 25, `test_reference_copy` 2, `test_release` 1) | Pass: 28 tests, OK |
+| PSScriptAnalyzer 1.25.0 (0 findings) and `tests/build_ps1_tests.ps1` (PowerShell 7.6.11 on Linux) | Pass: 11 passed, 0 failed |
+| `openspec validate --all`, `legacy-names.py`, CRLF check, `git diff --check`, `privacy.py` | Pass |
+
+### Follow-up
+
+- Merged locally into `main`, awaiting push and hosted CI `verify` on the
+  candidate commit.
+- Operator smoke runs on `x86_64` and `aarch64` (`tests/smoke-rust.sh` under
+  Hull `v1.2.0`), then record only `release-smoke.json`, push, verify CI, and
+  tag `v1.1.0`.
