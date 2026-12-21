@@ -241,7 +241,7 @@ Invoke-TestCase 'Kit cloned directly under home parent uses tests directory for 
 Invoke-TestCase 'Kit placed directly under home without tests directory is refused before writing' {
     param($work)
     $fakeHome = Join-Path $work 'home'
-    $kitCopy = Join-Path $fakeHome 'rust-toolchain-v1.0.0'
+    $kitCopy = Join-Path $fakeHome 'rust-toolchain-v1.1.0'
     $recipesCopy = Join-Path $kitCopy 'recipes'
     $mirrorsCopy = Join-Path $kitCopy 'mirrors'
     [void][IO.Directory]::CreateDirectory($recipesCopy)

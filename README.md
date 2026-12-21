@@ -28,11 +28,11 @@ Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `h
 
 Install the kit from its [GitHub Releases](https://github.com/yarilc/rust-toolchain/releases), not from a clone: `main` can hold changes that no release has smoke-tested yet. Each release publishes the kit in two formats, `rust-toolchain-vX.Y.Z.tar.gz` and `rust-toolchain-vX.Y.Z.zip`, with `SHA256SUMS` and a build provenance attestation for each archive. The archive holds everything the operator steps below use; tests, planning files and CI configuration stay in the repository.
 
-The steps below install version `1.0.0`, the version of this README. Before you run the archive's files, verify both:
+The steps below install version `1.1.0`, the version of this README. Before you run the archive's files, verify both:
 - **Checksum:** detects a damaged or incomplete download.
 - **Attestation:** `gh attestation verify` checks, with the [GitHub CLI](https://cli.github.com/), that the archive was built by this repository's release workflow. If you cannot install the GitHub CLI, the checksum alone still detects a damaged download, but it does not prove where the archive came from.
 
-Each archive extracts into its own versioned directory, such as `rust-toolchain-v1.0.0/`. Extract it under a kit directory such as `~/kits/` or `C:\Kits\`, never directly in your home directory: `build.sh` and `build.ps1` stop there and ask you to move the kit into a subdirectory.
+Each archive extracts into its own versioned directory, such as `rust-toolchain-v1.1.0/`. Extract it under a kit directory such as `~/kits/` or `C:\Kits\`, never directly in your home directory: `build.sh` and `build.ps1` stop there and ask you to move the kit into a subdirectory.
 
 ### Linux and WSL2
 
@@ -56,18 +56,18 @@ Download the release into `~/kits`, verify it and extract it:
 
 ```bash
 mkdir -p ~/kits && cd ~/kits
-curl -fLO https://github.com/yarilc/rust-toolchain/releases/download/v1.0.0/rust-toolchain-v1.0.0.tar.gz
-curl -fLO https://github.com/yarilc/rust-toolchain/releases/download/v1.0.0/SHA256SUMS
-grep ' rust-toolchain-v1.0.0.tar.gz$' SHA256SUMS | sha256sum -c -
-gh attestation verify rust-toolchain-v1.0.0.tar.gz --repo yarilc/rust-toolchain \
+curl -fLO https://github.com/yarilc/rust-toolchain/releases/download/v1.1.0/rust-toolchain-v1.1.0.tar.gz
+curl -fLO https://github.com/yarilc/rust-toolchain/releases/download/v1.1.0/SHA256SUMS
+grep ' rust-toolchain-v1.1.0.tar.gz$' SHA256SUMS | sha256sum -c -
+gh attestation verify rust-toolchain-v1.1.0.tar.gz --repo yarilc/rust-toolchain \
   --signer-workflow yarilc/rust-toolchain/.github/workflows/release.yml
-tar -xzf rust-toolchain-v1.0.0.tar.gz
+tar -xzf rust-toolchain-v1.1.0.tar.gz
 ```
 
 Install the Rust recipe and crates.io mirror profile:
 
 ```bash
-cd ~/kits/rust-toolchain-v1.0.0
+cd ~/kits/rust-toolchain-v1.1.0
 ./build.sh
 ```
 
@@ -78,13 +78,13 @@ Useful options for `build.sh`:
 - `--mirror-default`: set `"default": true` on the installed mirror profile (default: `false`; when named `crates-io`, the default `rust` toolchain selects it automatically in `mirror` and `provider` sessions).
 - `--no-register-hint`: omit installed paths and registration commands from stdout.
 
-With the kit in `~/kits/rust-toolchain-v1.0.0`, `build.sh` prints separate toolchain and optional mirror commands:
+With the kit in `~/kits/rust-toolchain-v1.1.0`, `build.sh` prints separate toolchain and optional mirror commands:
 
 ```bash
-cd /home/me/kits/rust-toolchain-v1.0.0 && hull-core --hull-toolchain add /home/me/.config/rust-toolchain/rust-1.100.1.json
+cd /home/me/kits/rust-toolchain-v1.1.0 && hull-core --hull-toolchain add /home/me/.config/rust-toolchain/rust-1.100.1.json
 
 # Optional (only if you want crates.io downloads in mirror or provider mode):
-cd /home/me/kits/rust-toolchain-v1.0.0 && hull-core --hull-mirror add /home/me/.config/rust-toolchain/crates-io-mirror-1.json
+cd /home/me/kits/rust-toolchain-v1.1.0 && hull-core --hull-mirror add /home/me/.config/rust-toolchain/crates-io-mirror-1.json
 hull-core --hull-mirror verify crates-io
 ```
 
@@ -120,35 +120,35 @@ From PowerShell, download the release into `C:\Kits`, compare the archive with i
 ```powershell
 New-Item -ItemType Directory -Force -Path C:\Kits | Out-Null
 Set-Location -LiteralPath C:\Kits
-Invoke-WebRequest -UseBasicParsing -OutFile rust-toolchain-v1.0.0.zip -Uri https://github.com/yarilc/rust-toolchain/releases/download/v1.0.0/rust-toolchain-v1.0.0.zip
-Invoke-WebRequest -UseBasicParsing -OutFile SHA256SUMS -Uri https://github.com/yarilc/rust-toolchain/releases/download/v1.0.0/SHA256SUMS
-$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath rust-toolchain-v1.0.0.zip).Hash.ToLowerInvariant()
-if (-not (Get-Content -LiteralPath SHA256SUMS | Where-Object { $_ -eq "$hash  rust-toolchain-v1.0.0.zip" })) { throw 'rust-toolchain-v1.0.0.zip does not match SHA256SUMS' }
-gh attestation verify rust-toolchain-v1.0.0.zip --repo yarilc/rust-toolchain --signer-workflow yarilc/rust-toolchain/.github/workflows/release.yml
-Expand-Archive -LiteralPath rust-toolchain-v1.0.0.zip -DestinationPath C:\Kits
+Invoke-WebRequest -UseBasicParsing -OutFile rust-toolchain-v1.1.0.zip -Uri https://github.com/yarilc/rust-toolchain/releases/download/v1.1.0/rust-toolchain-v1.1.0.zip
+Invoke-WebRequest -UseBasicParsing -OutFile SHA256SUMS -Uri https://github.com/yarilc/rust-toolchain/releases/download/v1.1.0/SHA256SUMS
+$hash = (Get-FileHash -Algorithm SHA256 -LiteralPath rust-toolchain-v1.1.0.zip).Hash.ToLowerInvariant()
+if (-not (Get-Content -LiteralPath SHA256SUMS | Where-Object { $_ -eq "$hash  rust-toolchain-v1.1.0.zip" })) { throw 'rust-toolchain-v1.1.0.zip does not match SHA256SUMS' }
+gh attestation verify rust-toolchain-v1.1.0.zip --repo yarilc/rust-toolchain --signer-workflow yarilc/rust-toolchain/.github/workflows/release.yml
+Expand-Archive -LiteralPath rust-toolchain-v1.1.0.zip -DestinationPath C:\Kits
 ```
 
 If you downloaded the archive with a browser instead, Windows marks the extracted scripts as downloaded from the internet and `RemoteSigned` refuses to run them. After verifying the archive, unblock them once:
 
 ```powershell
-Get-ChildItem -LiteralPath C:\Kits\rust-toolchain-v1.0.0 -Recurse | Unblock-File
+Get-ChildItem -LiteralPath C:\Kits\rust-toolchain-v1.1.0 -Recurse | Unblock-File
 ```
 
 Then build from the extracted directory:
 
 ```powershell
-Set-Location -LiteralPath C:\Kits\rust-toolchain-v1.0.0
+Set-Location -LiteralPath C:\Kits\rust-toolchain-v1.1.0
 .\build.ps1
 ```
 
 `build.ps1` does not call `podman.exe` or the Podman Machine. It writes `rust-1.100.1.json` and `crates-io-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\rust-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints separate PowerShell registration commands:
 
 ```powershell
-Set-Location -LiteralPath 'C:\Kits\rust-toolchain-v1.0.0'
+Set-Location -LiteralPath 'C:\Kits\rust-toolchain-v1.1.0'
 hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\rust-toolchain\rust-1.100.1.json'
 
 # Optional (only if you want crates.io downloads in mirror or provider mode):
-Set-Location -LiteralPath 'C:\Kits\rust-toolchain-v1.0.0'
+Set-Location -LiteralPath 'C:\Kits\rust-toolchain-v1.1.0'
 hull-core --hull-mirror add 'C:\Users\me\AppData\Local\rust-toolchain\crates-io-mirror-1.json'
 hull-core --hull-mirror verify 'crates-io'
 ```
@@ -167,7 +167,7 @@ Prerequisites:
 - a running rootless Podman Machine (`podman machine list`) and a configured macOS sandbox wrapper (`--hull-install` / `--hull-setup`);
 - **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps `CARGO_HOME` (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Python 3 on macOS (also required by the sandbox wrapper);
-- keep the kit and `--recipe-dir` under a host path shared with the Podman Machine (such as `~/kits/rust-toolchain-v1.0.0` and the default `~/.config/rust-toolchain`), outside every sandbox workspace;
+- keep the kit and `--recipe-dir` under a host path shared with the Podman Machine (such as `~/kits/rust-toolchain-v1.1.0` and the default `~/.config/rust-toolchain`), outside every sandbox workspace;
 - HTTPS access to `static.rust-lang.org` from the Podman Machine during toolchain registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup` and import your CA into the Podman Machine).
 
 #### Install from a release
@@ -176,18 +176,18 @@ From your Mac terminal, download the release into `~/kits`, verify it and extrac
 
 ```bash
 mkdir -p ~/kits && cd ~/kits
-curl -fLO https://github.com/yarilc/rust-toolchain/releases/download/v1.0.0/rust-toolchain-v1.0.0.tar.gz
-curl -fLO https://github.com/yarilc/rust-toolchain/releases/download/v1.0.0/SHA256SUMS
-grep ' rust-toolchain-v1.0.0.tar.gz$' SHA256SUMS | shasum -a 256 -c -
-gh attestation verify rust-toolchain-v1.0.0.tar.gz --repo yarilc/rust-toolchain \
+curl -fLO https://github.com/yarilc/rust-toolchain/releases/download/v1.1.0/rust-toolchain-v1.1.0.tar.gz
+curl -fLO https://github.com/yarilc/rust-toolchain/releases/download/v1.1.0/SHA256SUMS
+grep ' rust-toolchain-v1.1.0.tar.gz$' SHA256SUMS | shasum -a 256 -c -
+gh attestation verify rust-toolchain-v1.1.0.tar.gz --repo yarilc/rust-toolchain \
   --signer-workflow yarilc/rust-toolchain/.github/workflows/release.yml
-tar -xzf rust-toolchain-v1.0.0.tar.gz
+tar -xzf rust-toolchain-v1.1.0.tar.gz
 ```
 
 Then build from the extracted directory:
 
 ```bash
-cd ~/kits/rust-toolchain-v1.0.0
+cd ~/kits/rust-toolchain-v1.1.0
 ./build.sh
 ```
 
