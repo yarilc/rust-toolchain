@@ -74,7 +74,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
         recipe = json.loads(RUST_RECIPE.read_text(encoding='utf-8'))
         self.assertEqual(recipe['schema'], 2)
         self.assertEqual(recipe['name'], 'rust')
-        self.assertEqual(recipe['version'], '1.100.1')
+        self.assertEqual(recipe['version'], '1.101.0')
         self.assertIs(recipe['default'], True)
         self.assertEqual(recipe['path'], ['bin', 'lib/rustlib/x86_64-unknown-linux-gnu/bin'])
         self.assertEqual(recipe['env'], {
@@ -88,20 +88,20 @@ class RecipeAndMirrorTests(unittest.TestCase):
         unique_archives = {(s['url'], s['sha256']) for s in recipe['sources']}
         self.assertEqual(unique_archives, {
             (
-                'https://static.rust-lang.org/dist/rustc-1.100.1-x86_64-unknown-linux-gnu.tar.xz',
-                'e8e8f0a79da23a7526aea34f2da59e96ea8f51e4ef5e5a3831f71f41e63a495e',
+                'https://static.rust-lang.org/dist/rustc-1.101.0-x86_64-unknown-linux-gnu.tar.xz',
+                'e4b015cbd2cc8abd44ab79e97f813e9f6053069ef1cb3093829d2f25e1a6baed',
             ),
             (
-                'https://static.rust-lang.org/dist/cargo-1.100.1-x86_64-unknown-linux-gnu.tar.xz',
-                'f0a81f7ea2e3238e85fadb3b9f5bc03111ed368697a04dd350567f6ed836d638',
+                'https://static.rust-lang.org/dist/cargo-1.101.0-x86_64-unknown-linux-gnu.tar.xz',
+                '3e345d27736d3fd84da125f6d9023c493bceaa3a8a6d5007cb3988a28fbca20e',
             ),
             (
-                'https://static.rust-lang.org/dist/rust-std-1.100.1-x86_64-unknown-linux-gnu.tar.xz',
-                '27c6ff8ce7d6a968dc98c74e0c214a92a1e7b61d7c2b027189040bc649a4bdc1',
+                'https://static.rust-lang.org/dist/rust-std-1.101.0-x86_64-unknown-linux-gnu.tar.xz',
+                '6114df92459b012144a6cdefd7779549344a115cb145d55541a51cba7719b3b4',
             ),
             (
-                'https://static.rust-lang.org/dist/rust-std-1.100.1-x86_64-unknown-linux-musl.tar.xz',
-                '077a34ee391534782ff4b33e7d47f9517f694b92ae7c60e2a8526cce043da8ad',
+                'https://static.rust-lang.org/dist/rust-std-1.101.0-x86_64-unknown-linux-musl.tar.xz',
+                '51845309afbdfe1f5b4139f82c9843ad848ad3f909a54feb7ed5f5d28f60d368',
             ),
         })
         self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
@@ -122,7 +122,7 @@ class RecipeAndMirrorTests(unittest.TestCase):
         recipe = json.loads(RUST_ARM64_RECIPE.read_text(encoding='utf-8'))
         self.assertEqual(recipe['schema'], 2)
         self.assertEqual(recipe['name'], 'rust')
-        self.assertEqual(recipe['version'], '1.100.1')
+        self.assertEqual(recipe['version'], '1.101.0')
         self.assertIs(recipe['default'], True)
         self.assertEqual(recipe['path'], ['bin', 'lib/rustlib/aarch64-unknown-linux-gnu/bin'])
         self.assertEqual(recipe['env'], {
@@ -136,20 +136,20 @@ class RecipeAndMirrorTests(unittest.TestCase):
         unique_archives = {(s['url'], s['sha256']) for s in recipe['sources']}
         self.assertEqual(unique_archives, {
             (
-                'https://static.rust-lang.org/dist/rustc-1.100.1-aarch64-unknown-linux-gnu.tar.xz',
-                '1c195c642704e29d908f784e4df6b3fd90bc792f8ac8a1b222b1dfa36c8f9e40',
+                'https://static.rust-lang.org/dist/rustc-1.101.0-aarch64-unknown-linux-gnu.tar.xz',
+                'accc191a7172350b5e14938f3469e56eabd61be07633546dbd7d8191d226a16a',
             ),
             (
-                'https://static.rust-lang.org/dist/cargo-1.100.1-aarch64-unknown-linux-gnu.tar.xz',
-                'c1996df187de68a3b637a211424ad17988c78eed483199067333081f38989ee9',
+                'https://static.rust-lang.org/dist/cargo-1.101.0-aarch64-unknown-linux-gnu.tar.xz',
+                '4fcfeadf7d1bf075a53fc34f2aa9bbecb8e31eb67b94703238b7c74ce6583dd8',
             ),
             (
-                'https://static.rust-lang.org/dist/rust-std-1.100.1-aarch64-unknown-linux-gnu.tar.xz',
-                '0d3133492cb063e54073458f05dc59d7ec05a944f6942f47854b6aef74b6ec26',
+                'https://static.rust-lang.org/dist/rust-std-1.101.0-aarch64-unknown-linux-gnu.tar.xz',
+                'dab6c2ead08407a4c2ab2b28939811caa30d52d5119ef514f38cbef621748926',
             ),
             (
-                'https://static.rust-lang.org/dist/rust-std-1.100.1-aarch64-unknown-linux-musl.tar.xz',
-                'af15016b12ee0e63c54c6142c4dd141a6cdbd98cba2ccecbc1e1ab22eadc7353',
+                'https://static.rust-lang.org/dist/rust-std-1.101.0-aarch64-unknown-linux-musl.tar.xz',
+                '3202ef1435128e17bfea24abbd542467c1028b9769682b9868f0142b37c85b74',
             ),
         })
         self.assertTrue(all(0 < len(note) <= 300 for note in recipe['notes']))
@@ -237,7 +237,7 @@ class BuildShTests(unittest.TestCase):
         self.assertIn(f'any sandbox wrapper ({WRAPPERS})', result.stdout)
 
         out_dir = home / '.config/rust-toolchain'
-        recipe_out = out_dir / 'rust-1.100.1.json'
+        recipe_out = out_dir / 'rust-1.101.0.json'
         mirror_out = out_dir / 'crates-io-mirror-1.json'
         self.assertTrue(out_dir.is_dir())
         self.assertEqual(stat.S_IMODE(out_dir.stat().st_mode), 0o700)
@@ -245,7 +245,7 @@ class BuildShTests(unittest.TestCase):
         self.assertEqual(mirror_out.read_bytes(), MIRROR_PROFILE.read_bytes())
         self.assertEqual(
             sorted(p.name for p in out_dir.iterdir()),
-            ['crates-io-mirror-1.json', 'rust-1.100.1.json'],
+            ['crates-io-mirror-1.json', 'rust-1.101.0.json'],
         )
         tc_idx = result.stdout.find('--hull-toolchain add ' + str(recipe_out))
         mirror_idx = result.stdout.find('--hull-mirror add ' + str(mirror_out))
@@ -263,24 +263,24 @@ class BuildShTests(unittest.TestCase):
         env['XDG_CONFIG_HOME'] = str(xdg)
         result = self.run_build('--arch', 'amd64', env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((xdg / 'rust-toolchain/rust-1.100.1.json').is_file())
+        self.assertTrue((xdg / 'rust-toolchain/rust-1.101.0.json').is_file())
         self.assertTrue((xdg / 'rust-toolchain/crates-io-mirror-1.json').is_file())
 
         spaced = work / "operator's rust dir"
         result = self.run_build('--arch', 'x64', '--recipe-dir', str(spaced), env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("operator'\"'\"'s rust dir/rust-1.100.1.json", result.stdout)
+        self.assertIn("operator'\"'\"'s rust dir/rust-1.101.0.json", result.stdout)
         self.assertIn("operator'\"'\"'s rust dir/crates-io-mirror-1.json", result.stdout)
 
     def test_atomic_reinstall_replaces_both_files(self):
         work = self.require_trusted_work()
         out_dir = work / 'out'
         out_dir.mkdir(mode=0o700)
-        for name in ('rust-1.100.1.json', 'crates-io-mirror-1.json'):
+        for name in ('rust-1.101.0.json', 'crates-io-mirror-1.json'):
             (out_dir / name).write_text('{"stale": true}\n', encoding='utf-8')
         result = self.run_build('--arch', 'x86_64', '--recipe-dir', str(out_dir), env=self.base_env(work))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((out_dir / 'rust-1.100.1.json').read_bytes(), RUST_RECIPE.read_bytes())
+        self.assertEqual((out_dir / 'rust-1.101.0.json').read_bytes(), RUST_RECIPE.read_bytes())
         self.assertEqual((out_dir / 'crates-io-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
         self.assertEqual(len(list(out_dir.iterdir())), 2)
 
@@ -291,7 +291,7 @@ class BuildShTests(unittest.TestCase):
                 out_dir = work / f'out-{requested}'
                 result = self.run_build('--arch', requested, '--recipe-dir', str(out_dir), env=self.base_env(work))
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual((out_dir / 'rust-1.100.1.json').read_bytes(), RUST_ARM64_RECIPE.read_bytes())
+                self.assertEqual((out_dir / 'rust-1.101.0.json').read_bytes(), RUST_ARM64_RECIPE.read_bytes())
                 self.assertEqual((out_dir / 'crates-io-mirror-1.json').read_bytes(), MIRROR_PROFILE.read_bytes())
                 self.assertIn('; aarch64;', result.stdout)
                 self.assertEqual(len(list(out_dir.iterdir())), 2)
@@ -489,8 +489,8 @@ class SandboxCrossValidationTests(unittest.TestCase):
             self.assertEqual(custom_res.returncode, 0, custom_res.stderr)
 
             out_dir = home / '.config/rust-toolchain'
-            recipe_out = out_dir / 'rust-1.100.1.json'
-            arm_recipe_out = arm_out_dir / 'rust-1.100.1.json'
+            recipe_out = out_dir / 'rust-1.101.0.json'
+            arm_recipe_out = arm_out_dir / 'rust-1.101.0.json'
             mirror_out = out_dir / 'crates-io-mirror-1.json'
             custom_mirror_out = out_dir / 'corporate-crates-mirror-1.json'
 
@@ -568,7 +568,7 @@ class SmokeScriptTests(unittest.TestCase):
         fake_rustc = rust_bin / 'rustc'
         fake_rustc.write_text(
             '#!/usr/bin/env bash\n'
-            'if [ "${1:-}" = "--version" ]; then echo "rustc 1.100.1 (test)"; exit 0; fi\n'
+            'if [ "${1:-}" = "--version" ]; then echo "rustc 1.101.0 (test)"; exit 0; fi\n'
             'exit 1\n',
             encoding='utf-8',
         )
@@ -582,7 +582,7 @@ class SmokeScriptTests(unittest.TestCase):
         fake_cargo.write_text(
             '#!/usr/bin/env bash\n'
             'set -euo pipefail\n'
-            'if [ "${1:-}" = "--version" ]; then echo "cargo 1.100.1 (test)"; exit 0; fi\n'
+            'if [ "${1:-}" = "--version" ]; then echo "cargo 1.101.0 (test)"; exit 0; fi\n'
             'cfg=""\n'
             'if [ "${1:-}" = "--config" ]; then cfg=$2; shift 2; fi\n'
             'cmd=${1:-}\n'
@@ -661,7 +661,7 @@ class SmokeScriptTests(unittest.TestCase):
                 result = subprocess.run(['bash', str(ROOT / 'tests/smoke-rust.sh')], cwd=str(workspace),
                                         env=env, capture_output=True, text=True, timeout=30)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertIn('Rust offline smoke test passed (rust 1.100.1).', result.stdout)
+                self.assertIn('Rust offline smoke test passed (rust 1.101.0).', result.stdout)
                 self.assertEqual(list(workspace.iterdir()), [])
 
     def test_smoke_tests_require_hull_cache_and_scratch(self):

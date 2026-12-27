@@ -1,6 +1,6 @@
 # rust-toolchain
 
-A zero-build Rust toolchain kit providing Rust `1.100.1` (`rustc`, `cargo`, `rust-std` gnu + musl, and `rust-lld`) and the companion crates.io dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
+A zero-build Rust toolchain kit providing Rust `1.101.0` (`rustc`, `cargo`, `rust-std` gnu + musl, and `rust-lld`) and the companion crates.io dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
 
 The recipes pin 5 component extractions across 4 official `static.rust-lang.org` `.tar.xz` archives per architecture by SHA-256 without building any image on the host. Each configures `CARGO_HOME=/hull-cache/cargo`, `CARGO_BUILD_TARGET=<arch>-unknown-linux-musl` (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`), `CARGO_TARGET_<ARCH>_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, `"registries": ["crates-io"]`, and `"default": true`.
 
@@ -8,8 +8,8 @@ The recipes pin 5 component extractions across 4 official `static.rust-lang.org`
 
 | Target Linux architecture | Recipe | Status |
 | --- | --- | --- |
-| `x86_64` (`amd64`) | `recipes/rust.x86_64.json` | Reviewed and pinned (`1.100.1`) |
-| `aarch64` (`arm64`) | `recipes/rust.aarch64.json` | Reviewed and pinned (`1.100.1`) |
+| `x86_64` (`amd64`) | `recipes/rust.x86_64.json` | Reviewed and pinned (`1.101.0`) |
+| `aarch64` (`arm64`) | `recipes/rust.aarch64.json` | Reviewed and pinned (`1.101.0`) |
 
 `build.sh` and `build.ps1` auto-detect the host architecture (normalizing `amd64`/`x64` to `x86_64` and `arm64` to `aarch64`) and accept `--arch` / `-Arch`. When a requested architecture has no reviewed recipe under `recipes/`, both scripts exit nonzero before writing anything and list the available architectures.
 
@@ -17,9 +17,9 @@ The recipes pin 5 component extractions across 4 official `static.rust-lang.org`
 
 Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-opal`, `hull-quartz`, or `hull-slate`) shares one toolchain library and one mirror library. On native Linux and standalone WSL2, both are on the host, in `~/.local/share/hull-toolchains` and `~/.local/share/hull-mirrors`. Through the Windows or macOS Podman Machine, the extracted toolchains are inside the machine, while mirror profiles and recipe snapshots stay on the host, under `%USERPROFILE%\.config\hull\shared\` on Windows and `~/.config/hull/shared/` on macOS.
 
-`build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) install `rust-1.100.1.json` and `crates-io-mirror-1.json` outside every session-writable workspace and never mutate either sandbox library directly. **Toolchain registration and mirror registration are separate operator decisions:**
+`build.sh` (Linux, standalone WSL2, macOS) and `build.ps1` (Windows PowerShell 5.1 and 7) install `rust-1.101.0.json` and `crates-io-mirror-1.json` outside every session-writable workspace and never mutate either sandbox library directly. **Toolchain registration and mirror registration are separate operator decisions:**
 
-1. Register `rust-1.100.1.json` with `--hull-toolchain add`.
+1. Register `rust-1.101.0.json` with `--hull-toolchain add`.
 2. *(Optional)* Register `crates-io-mirror-1.json` with `--hull-mirror add` if you want `mirror` or `provider` sessions to fetch crates from crates.io (`https://index.crates.io/` and `https://static.crates.io/crates/`).
 
 **Keep this kit and its output directory outside every sandbox workspace, and do not run `add` from your home directory (`~`).** Both `--hull-toolchain add` and `--hull-mirror add` refuse files inside the directory they run from (or inside its parent when setup saved the worktree scope). Always run the commands as printed by `build.sh` or `build.ps1`.
@@ -81,7 +81,7 @@ Useful options for `build.sh`:
 With the kit in `~/kits/rust-toolchain-v1.1.0`, `build.sh` prints separate toolchain and optional mirror commands:
 
 ```bash
-cd /home/me/kits/rust-toolchain-v1.1.0 && hull-core --hull-toolchain add /home/me/.config/rust-toolchain/rust-1.100.1.json
+cd /home/me/kits/rust-toolchain-v1.1.0 && hull-core --hull-toolchain add /home/me/.config/rust-toolchain/rust-1.101.0.json
 
 # Optional (only if you want crates.io downloads in mirror or provider mode):
 cd /home/me/kits/rust-toolchain-v1.1.0 && hull-core --hull-mirror add /home/me/.config/rust-toolchain/crates-io-mirror-1.json
@@ -141,11 +141,11 @@ Set-Location -LiteralPath C:\Kits\rust-toolchain-v1.1.0
 .\build.ps1
 ```
 
-`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `rust-1.100.1.json` and `crates-io-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\rust-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints separate PowerShell registration commands:
+`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `rust-1.101.0.json` and `crates-io-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\rust-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints separate PowerShell registration commands:
 
 ```powershell
 Set-Location -LiteralPath 'C:\Kits\rust-toolchain-v1.1.0'
-hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\rust-toolchain\rust-1.100.1.json'
+hull-core --hull-toolchain add 'C:\Users\me\AppData\Local\rust-toolchain\rust-1.101.0.json'
 
 # Optional (only if you want crates.io downloads in mirror or provider mode):
 Set-Location -LiteralPath 'C:\Kits\rust-toolchain-v1.1.0'
@@ -191,7 +191,7 @@ cd ~/kits/rust-toolchain-v1.1.0
 ./build.sh
 ```
 
-`build.sh` automatically normalizes `arm64` to `aarch64`, selects `recipes/rust.aarch64.json`, writes `rust-1.100.1.json` and `crates-io-mirror-1.json` under `~/.config/rust-toolchain` (mode `0700`), and prints the exact commands to run directly from your macOS terminal — no manual `podman machine ssh` is required. Run the printed `--hull-toolchain add` command (and optionally `--hull-mirror add` and `verify`) with any configured sandbox wrapper (`hull-core`, `hull-amber`, `hull-jade`, etc.), never from `~`.
+`build.sh` automatically normalizes `arm64` to `aarch64`, selects `recipes/rust.aarch64.json`, writes `rust-1.101.0.json` and `crates-io-mirror-1.json` under `~/.config/rust-toolchain` (mode `0700`), and prints the exact commands to run directly from your macOS terminal — no manual `podman machine ssh` is required. Run the printed `--hull-toolchain add` command (and optionally `--hull-mirror add` and `verify`) with any configured sandbox wrapper (`hull-core`, `hull-amber`, `hull-jade`, etc.), never from `~`.
 
 If you recreate the Podman Machine, the extracted toolchains inside it are removed, but your mirror profiles stay on the Mac in `~/.config/hull/shared/mirrors/` and your recipe snapshots in `~/.config/hull/shared/toolchains/`. Rerun `--hull-setup` and accept its prompt to restore the saved toolchains, or run `hull-core --hull-toolchain restore`; you do not add the recipe or the mirror profile again.
 
