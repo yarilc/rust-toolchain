@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -17,6 +18,8 @@ VERSION = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
 SESSION = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'),
            'HULL_CACHE_DIR': '/hull-cache', 'HULL_SCRATCH_DIR': '/hull-scratch'}
 MAINTAINERS = '\n## Maintainers: working from a clone\n'
+# The Hull wrappers that the registration hint of both build scripts names.
+WRAPPERS = 'hull-core, hull-amber, hull-cobalt, hull-jade, hull-opal, hull-quartz or hull-slate'
 BUILD_SH = ROOT / 'build.sh'
 RUST_RECIPE = ROOT / 'recipes/rust.x86_64.json'
 RUST_ARM64_RECIPE = ROOT / 'recipes/rust.aarch64.json'
@@ -231,6 +234,7 @@ class BuildShTests(unittest.TestCase):
         home.mkdir(mode=0o700)
         result = self.run_build('--arch', 'x86_64', env=self.base_env(home))
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f'any sandbox wrapper ({WRAPPERS})', result.stdout)
 
         out_dir = home / '.config/rust-toolchain'
         recipe_out = out_dir / 'rust-1.100.1.json'
@@ -766,6 +770,63 @@ class ReadmeTests(unittest.TestCase):
         self.assertNotIn('cd ~ &&', text)
         self.assertNotIn('cd "$HOME" &&', text)
 
+
+    def test_readme_describes_libraries_and_podman_machine_recreation(self):
+        text = (ROOT / 'README.md').read_text(encoding='utf-8')
+
+        def section(heading):
+            start = text.index(heading + '\n')
+            match = re.search(r'^(?:##|###) ', text[start + len(heading) + 1:], re.M)
+            end = start + len(heading) + 1 + match.start() if match else len(text)
+            return text[start:end]
+
+        operators = section('## Operators')
+        windows = section('### Windows (Podman Machine)')
+        macos = section('### macOS (Apple Silicon Podman Machine)')
+        for expected in (
+            '~/.local/share/hull-toolchains',
+            '~/.local/share/hull-mirrors',
+            'standalone WSL2',
+            '%USERPROFILE%\\.config\\hull\\shared\\',
+            '~/.config/hull/shared/',
+        ):
+            with self.subTest(section='Operators', expected=expected):
+                self.assertIn(expected, operators)
+        for expected in (
+            '%USERPROFILE%\\.config\\hull\\shared\\mirrors\\',
+            '%USERPROFILE%\\.config\\hull\\shared\\toolchains\\',
+            'hull-core --hull-toolchain restore',
+            'podman machine stop hull',
+            'podman machine set hull --import-native-ca',
+            'podman machine start hull',
+        ):
+            with self.subTest(section='Windows', expected=expected):
+                self.assertIn(expected, windows)
+        for expected in (
+            '~/.config/hull/shared/mirrors/',
+            '~/.config/hull/shared/toolchains/',
+            'hull-core --hull-toolchain restore',
+        ):
+            with self.subTest(section='macOS', expected=expected):
+                self.assertIn(expected, macos)
+        with self.subTest(section='README'):
+            self.assertNotIn('its toolchain and mirror libraries are removed', text)
+            self.assertNotRegex(text, r'podman machine (?:stop|start|set)(?! hull\b)')
+
+    def test_readme_names_the_minimum_hull_in_every_platform_section(self):
+        text = (ROOT / 'README.md').read_text(encoding='utf-8')
+        for title in ('### Linux and WSL2', '### Windows (Podman Machine)',
+                      '### macOS (Apple Silicon Podman Machine)'):
+            start = text.index(title + '\n')
+            match = re.search(r'^(?:##|###) ', text[start + len(title) + 1:], re.M)
+            end = start + len(title) + 1 + match.start() if match else len(text)
+            section = text[start:end]
+            for expected in ('**a Hull release at `v1.2.0` or later**',
+                             'HULL_CACHE_DIR=/hull-cache',
+                             'HULL_SCRATCH_DIR=/hull-scratch',
+                             'echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"'):
+                with self.subTest(section=title, expected=expected):
+                    self.assertIn(expected, section)
 
     def test_readme_installs_the_release_of_version(self):
         text = (ROOT / 'README.md').read_text(encoding='utf-8')

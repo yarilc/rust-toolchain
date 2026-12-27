@@ -9,6 +9,8 @@ $ErrorActionPreference = 'Stop'
 
 $kit = Split-Path -Parent $PSScriptRoot
 $buildScript = Join-Path $kit 'build.ps1'
+# The Hull wrappers that the registration hint names, as in build.sh and README.md.
+$expectedWrappers = 'hull-core, hull-amber, hull-cobalt, hull-jade, hull-opal, hull-quartz or hull-slate'
 $rustRecipe = Join-Path (Join-Path $kit 'recipes') 'rust.x86_64.json'
 $rustArm64Recipe = Join-Path (Join-Path $kit 'recipes') 'rust.aarch64.json'
 $mirrorFile = Join-Path (Join-Path $kit 'mirrors') 'crates-io.json'
@@ -112,6 +114,7 @@ Invoke-TestCase 'Default install writes exact recipe and mirror files and separa
     $localAppData = Join-Path $work 'LocalAppData'
     $r = Invoke-BuildScript $buildScript '-Arch x86_64' @{ LOCALAPPDATA = $localAppData }
     Confirm-Condition ($r.Code -eq 0) ('exit ' + $r.Code + ': ' + $r.Stderr)
+    Confirm-Condition ($r.Stdout.Contains('any sandbox wrapper (' + $expectedWrappers + ')')) 'registration hint does not name all seven Hull wrappers'
     $outDir = Join-Path $localAppData 'rust-toolchain'
     $rustOut = Join-Path $outDir 'rust-1.100.1.json'
     $mirrorOut = Join-Path $outDir 'crates-io-mirror-1.json'
