@@ -57,7 +57,7 @@ Remove the directory once the results are recorded. Do not change `VERSION`, `##
   - the unavailable checks of design D8, with their reasons.
 
   Verify the record with the check of task 4.6.
-- [ ] 4.11 Commit, then run `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-archive-kits-scripts-docs-and-specs` on the final commit. Verify that it passes, and record the result in the row for it. If recording it needs a new commit, run the check again on that commit.
+- [x] 4.11 Commit, then run `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-archive-kits-scripts-docs-and-specs` on the final commit. Verify that it passes, and record the result in the row for it. If recording it needs a new commit, run the check again on that commit.
 
 ## Workflow follow-up
 

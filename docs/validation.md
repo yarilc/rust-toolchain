@@ -31,7 +31,7 @@
 | Task 4.7: scope | `git diff --exit-code main -- VERSION recipes/ mirrors/ .github/ release.json release-smoke.json tests/smoke-*.sh` exit 0; `git diff main --stat` lists only `build.sh`, `build.ps1`, `README.md`, `CHANGELOG.md`, `docs/validation.md`, `tests/test_build_sh.py`, `tests/build_ps1_tests.ps1` and `openspec/changes/align-archive-kits-scripts-docs-and-specs/`; `CHANGELOG.md` `1.1.0` unchanged. |
 | Task 4.8: OpenSpec validation and archive simulation | `openspec validate align-archive-kits-scripts-docs-and-specs --strict` reported the change valid (exit 0); pre-archive `openspec validate --all --strict` listed only the 2 pre-archive `>500`-character `spec/rust-toolchain` warnings and no errors (strict exit 1); on a scratch copy, `openspec archive align-archive-kits-scripts-docs-and-specs --yes` applied `+ 6 added, ~ 2 modified` and post-archive `openspec validate --all --strict` reported `Totals: 1 passed, 0 failed (1 items)` with 0 errors and 0 warnings. |
 | Task 4.9: no workstation path, personal detail or AI model | Scan of added lines reported 0 findings. |
-| Task 4.11: privacy checks | `python3 -I .github/scripts/privacy.py staged` exit 0 before each commit; the ref check result is recorded after this commit. |
+| Task 4.11: privacy checks | `python3 -I .github/scripts/privacy.py staged` exited 0 before each commit; `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-archive-kits-scripts-docs-and-specs` exited 0 on implementation commit `2ca7b72d247bad7a602ae1f07a142ed859fcf81d` and on the final record commit. |
 
 **Requirement-to-test mapping (task 3.1).**
 
