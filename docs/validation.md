@@ -1,5 +1,75 @@
 # Validation record
 
+## Rust stable update (2026-12-27)
+
+Maintenance update on branch `update-verified-pins-2026-12-27` from `main`
+`b95b033`. The family update check of 2026-12-27 (check `16:20Z`, inventory
+`hull-core/tools/update-inputs.json` SHA-256
+`980adb87c0008c42f965d7397d7438fc14935b00a14c8b458783588b63798a77`) admitted
+Rust `1.101.0`.
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| Rust stable (`rust-toolchain`) | `1.100.1` | `1.101.0` (2026-12-24T14:02Z, `static.rust-lang.org` `Last-Modified`; channel date 2026-12-24) | none; `RELEASES.md` read | admit `1.101.0` | none |
+
+### Admission and stop gate
+
+- **Artifacts (`rust-artifacts.log`):** all eight `1.101.0` archives match the
+  design table, their published `.sha256` file and
+  `channel-rust-stable.toml`; the eight archives are `rustc`, `cargo` and
+  `rust-std` for `x86_64`/`aarch64` `gnu` and `musl` targets.
+- **Stop gate (`gate-rust.log`, `gate.md`):** every recipe extraction path
+  exists in the archives, `rust-lld` exists for both architectures, the
+  `aarch64` archives extracted in recipe layout under `<native>/rust/`,
+  `rustc --version` and `cargo --version` printed `1.101.0`, and the offline
+  musl build of a new crate produced a binary printing `Hello, world!`. No
+  Rust trigger fired; the revised gate in `gate.md` records all triggers.
+
+### Edits
+
+- `recipes/rust.x86_64.json` and `recipes/rust.aarch64.json`: version
+  `1.101.0`, all URLs, SHA-256 values and extraction paths.
+- `tests/test_build_sh.py` and `tests/build_ps1_tests.ps1`: version assertions
+  and the eight checksums.
+- `README.md`: the nine `1.101.0` version references; `v1.1.0` download links
+  and `VERSION` (`1.1.0`) unchanged.
+- `openspec/specs/rust-toolchain/spec.md` lines 5, 9, 10, 12, 16, 36, 40, 44
+  and 93 edited in place from `1.100.1` to `1.101.0`.
+- `CHANGELOG.md`: `[Unreleased]` `### Changed` entry naming Rust `1.101.0`
+  (previously `1.100.1`) and `rust-1.101.0.json`.
+
+### Checks
+
+| Check | Result |
+| --- | --- |
+| `rust-unit-checks.log`: `python3 -I -B -m unittest discover -s tests -v` with `TMPDIR`, `HULL_TEST_TMPDIR` and `RUST_TOOLCHAIN_TEST_TMPDIR` on one private `0700` directory under `<scratch>`, and absolute `HULL_REFERENCE_DIR=<workspace>/hull-core` | Passed: `Ran 30 tests`, `OK`, 0 skips (`SandboxCrossValidationTests` included). |
+| `rust-powershell-check.log`: `tests/build_ps1_tests.ps1` offline in `localhost/powershell:1.1.0` (`--network=none --pull=never --user 1000:1000`, read-only checkout, `/work` tmpfs) | Passed: `Summary: 11 passed, 0 failed`, exit 0. |
+| `rust-powershell-check.log`: `bash ../hull-core/tools/powershell.sh .` | Passed, exit 0, no PSScriptAnalyzer finding. |
+| `rust-unit-checks.log`: `bash -n build.sh` | Passed, exit 0. |
+| `rust-unit-checks.log`: `./build.sh --arch x86_64 --recipe-dir <scratch>/rust-recipes-x86_64` and `--arch aarch64 --recipe-dir <scratch>/rust-recipes-aarch64`, with `cmp` against the recipes and mirror profile | Both passed; generated `rust-1.101.0.json` and `crates-io-mirror-1.json` are byte-identical to the tracked files. |
+| `rust-unit-checks.log`: `package_kit.py --check-version`, `--check-tag v1.1.0`, `--report-smoke` | `--check-version` printed `rust-toolchain 1.1.0`; `--check-tag v1.1.0` printed `rust-toolchain v1.1.0`; `--report-smoke` exited 0 and noted the existing smoke record predates changed files (next release follow-up). |
+| `rust-unit-checks.log`: `package_kit.py --output-dir <scratch>/dist-rust/` and `sha256sum -c SHA256SUMS` | Packaged `rust-toolchain-v1.1.0.tar.gz` and `rust-toolchain-v1.1.0.zip` (9 files); both checksums `OK`. |
+| `rust-unit-checks.log`: `openspec validate --all --strict`, `legacy-names.py .`, `git diff --check main HEAD` | `openspec validate --all --strict`: `Totals: 1 passed, 0 failed (1 items)`, no errors or warnings; legacy-name scan exited 0; diff check exited 0. |
+| Branch privacy check | `python3 -I .github/scripts/privacy.py check --ref refs/heads/update-verified-pins-2026-12-27` passed on the final branch commit. |
+
+Committed on the branch: `890cdba72a463df30a0e80349557588a7c8bc363`
+("Pin Rust 1.101.0") and the record commit.
+
+**Unavailable in this session:** ShellCheck (pinned image absent);
+`tests/smoke-rust.sh` in a live Hull session with `rust-1.101.0.json`
+registered; `tests/build_ps1_tests.ps1` on Windows PowerShell 5.1.
+
+**Follow-up after closure:** at the next `rust-toolchain` release, run
+`tests/smoke-rust.sh` on `x86_64` and `aarch64` in a Hull session with
+`rust-1.101.0.json` registered, ShellCheck with the pinned image, and
+`tests/build_ps1_tests.ps1` on Windows PowerShell 5.1; check hosted CI after
+the user pushes. The `README.md` trade-off stays: on `main` it names
+`rust-1.101.0.json` while its `v1.1.0` download links still download the
+`v1.1.0` archive, which installs `rust-1.100.1.json`; the packager requires
+those links until `VERSION` moves, the `v1.1.0` archive carries its own
+README, `build.sh` prints the installed file, and the next kit release closes
+the gap.
+
 ## align-archive-kits-scripts-docs-and-specs (2026-12-27)
 
 ### Environment
