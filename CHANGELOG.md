@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Rust `1.101.0` (previously `1.100.1`): `rustc`, `cargo` and `rust-std` for
+  the `gnu` and `musl` targets, SHA-256 pinned for `x86_64` and `aarch64`.
+  `build.sh` and `build.ps1` install `rust-1.101.0.json`.
+
 ### Fixed
 
 - The registration hint of `build.sh` and `build.ps1` names every Hull
