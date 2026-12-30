@@ -294,5 +294,5 @@ Before a version is tagged, an operator runs the offline smoke tests
 release workflow publishes nothing unless that record confirms the tagged
 version on both architectures with no other change since the tested commit.
 Mirror smoke tests are manual checks outside this gate. The shared release
-files come from hull-core; see its `docs/propagation.md`, section "Toolchain
+files come from hull; see its `docs/propagation.md`, section "Toolchain
 kits".
