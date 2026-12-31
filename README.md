@@ -1,6 +1,6 @@
 # rust-toolchain
 
-A zero-build Rust toolchain kit providing Rust `1.101.0` (`rustc`, `cargo`, `rust-std` gnu + musl, and `rust-lld`) and the companion crates.io dependency mirror profile for the sandbox toolchain and mirror libraries (`hull-core` and its sibling wrappers).
+A zero-build Rust toolchain kit providing Rust `1.101.0` (`rustc`, `cargo`, `rust-std` gnu + musl, and `rust-lld`) and the companion crates.io dependency mirror profile for the sandbox toolchain and mirror libraries of the seven Hull products.
 
 The recipes pin 5 component extractions across 4 official `static.rust-lang.org` `.tar.xz` archives per architecture by SHA-256 without building any image on the host. Each configures `CARGO_HOME=/hull-cache/cargo`, `CARGO_BUILD_TARGET=<arch>-unknown-linux-musl` (`x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl`), `CARGO_TARGET_<ARCH>_UNKNOWN_LINUX_MUSL_LINKER=rust-lld`, `"registries": ["crates-io"]`, and `"default": true`.
 
@@ -28,7 +28,7 @@ Every sandbox wrapper (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `h
 
 Install the kit from its [GitHub Releases](https://github.com/yarilc/rust-toolchain/releases), not from a clone: `main` can hold changes that no release has smoke-tested yet. Each release publishes the kit in two formats, `rust-toolchain-vX.Y.Z.tar.gz` and `rust-toolchain-vX.Y.Z.zip`, with `SHA256SUMS` and a build provenance attestation for each archive. The archive holds everything the operator steps below use; tests, planning files and CI configuration stay in the repository.
 
-The steps below install version `1.1.0`, the version of this README. Before you run the archive's files, verify both:
+The steps below install version `1.1.0`, the version of this README. Note: the latest published `v1.1.0` archive ships Rust `1.100.1` (`rust-1.100.1.json`), whereas `main` already updates the recipes to Rust `1.101.0` (`rust-1.101.0.json`) for the next kit release. The `v1.1.0` download URLs stay aligned with `VERSION` (`1.1.0`) until that release is tagged. Before you run the archive's files, verify both:
 - **Checksum:** detects a damaged or incomplete download.
 - **Attestation:** `gh attestation verify` checks, with the [GitHub CLI](https://cli.github.com/), that the archive was built by this repository's release workflow. If you cannot install the GitHub CLI, the checksum alone still detects a damaged download, but it does not prove where the archive came from.
 
@@ -36,7 +36,7 @@ Each archive extracts into its own versioned directory, such as `rust-toolchain-
 
 ### Linux and WSL2
 
-Use this workflow on a native Linux host or inside a standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its own rootless Podman engine and Linux sandbox wrapper. If you run the sandbox from Windows PowerShell with Podman Desktop's WSL-backed Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
+Use this workflow on a native Linux host or inside a standalone WSL2 Linux distribution (for example Ubuntu in WSL2) that runs its own rootless Podman engine and Linux sandbox wrapper. If you run the sandbox from Windows PowerShell with `podman.exe` and its WSL-backed `hull` Podman Machine instead, follow [Windows (Podman Machine)](#windows-podman-machine).
 
 Prerequisites:
 - rootless Podman running as your own non-root user:
@@ -104,10 +104,10 @@ hull-core --hull-mirror remove crates-io
 
 ### Windows (Podman Machine)
 
-Use this workflow from Windows PowerShell when the sandbox runs in Podman Desktop's WSL-backed Podman Machine. If you run rootless Podman and a Linux wrapper natively inside a standalone WSL2 distribution instead, follow [Linux and WSL2](#linux-and-wsl2).
+Use this workflow from Windows PowerShell when the sandbox runs in the WSL-backed `hull` Podman Machine of `podman.exe`. If you run rootless Podman and a Linux wrapper natively inside a standalone WSL2 distribution instead, follow [Linux and WSL2](#linux-and-wsl2).
 
 Prerequisites:
-- a running rootless Podman Machine with the WSL provider and a configured sandbox wrapper (`--hull-install` / `--hull-setup`);
+- `podman.exe` on `PATH` with WSL, and the `hull` Podman Machine that a wrapper's `--hull-install` or `--hull-setup` creates (it may be stopped: the wrappers start and stop it);
 - **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps `CARGO_HOME` (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Windows PowerShell 5.1 or PowerShell 7 allowing local scripts (for example `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`);
 - the kit and the recipe directory on a local Windows drive letter (`C:\...`; UNC shares are rejected);
@@ -141,7 +141,7 @@ Set-Location -LiteralPath C:\Kits\rust-toolchain-v1.1.0
 .\build.ps1
 ```
 
-`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `rust-1.101.0.json` and `crates-io-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\rust-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints separate PowerShell registration commands:
+`build.ps1` does not call `podman.exe` or the Podman Machine. It writes `rust-1.101.0.json` and `crates-io-mirror-1.json` (LF, UTF-8 without BOM) under `%LOCALAPPDATA%\rust-toolchain` (override with `-RecipeDir`, on a local drive outside the kit; pass `-Arch`, `-MirrorName`, `-MirrorDefault`, or `-NoRegisterHint` as needed) and prints separate PowerShell registration commands:
 
 ```powershell
 Set-Location -LiteralPath 'C:\Kits\rust-toolchain-v1.1.0'
@@ -161,14 +161,14 @@ If you recreate the Podman Machine, the extracted toolchains inside it are remov
 
 ### macOS (Apple Silicon Podman Machine)
 
-Use this workflow from a native macOS terminal (`zsh` or `bash`) on Apple Silicon (`arm64` / `aarch64`) when running Podman Desktop's Linux Podman Machine with a managed sandbox command.
+Use this workflow from a native macOS terminal (`zsh` or `bash`) on Apple Silicon (`arm64` / `aarch64`) when running Homebrew `podman` and its `hull` Podman Machine with a managed sandbox command.
 
 Prerequisites:
-- a running rootless Podman Machine (`podman machine list`) and a configured macOS sandbox wrapper (`--hull-install` / `--hull-setup`);
+- the `hull` Podman Machine (`podman machine list`) that a wrapper's `--hull-setup` creates (it may be stopped: the wrappers start and stop it);
 - **a Hull release at `v1.2.0` or later**, whose sessions set `HULL_CACHE_DIR=/hull-cache` and `HULL_SCRATCH_DIR=/hull-scratch`, where the recipe keeps `CARGO_HOME` (inside a session, `echo "$HULL_CACHE_DIR $HULL_SCRATCH_DIR"` must print `/hull-cache /hull-scratch`);
 - Python 3 on macOS (also required by the sandbox wrapper);
 - keep the kit and `--recipe-dir` under a host path shared with the Podman Machine (such as `~/kits/rust-toolchain-v1.1.0` and the default `~/.config/rust-toolchain`), outside every sandbox workspace;
-- HTTPS access to `static.rust-lang.org` from the Podman Machine during toolchain registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup` and import your CA into the Podman Machine).
+- HTTPS access to `static.rust-lang.org` from the Podman Machine during toolchain registration (behind a TLS-intercepting proxy, enable host CA trust in `--hull-setup`, which imports the macOS CAs into `hull`).
 
 #### Install from a release
 
@@ -274,15 +274,17 @@ On native Linux or standalone WSL2:
 python3 -m unittest discover -s tests -v
 ```
 
-If `/tmp` is world-writable and `$HOME/.cache` is unavailable or group-writable, set `RUST_TOOLCHAIN_TEST_TMPDIR` to a private `0700` directory before running `unittest`.
+If `/tmp` is world-writable and `$HOME/.cache` is unavailable or group-writable, set `RUST_TOOLCHAIN_TEST_TMPDIR` to a private `0700` directory before running `unittest`. Set `HULL_REFERENCE_DIR` to a `hull` checkout to run the monorepo recipe cross-validation checks (by default the tests look for the sibling `../hull`).
 
 On Windows PowerShell 5.1 or PowerShell 7:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\build_ps1_tests.ps1
 # Or with PowerShell 7:
-pwsh -NoProfile -File tests/build_ps1_tests.ps1
+pwsh -NoProfile -File tests\build_ps1_tests.ps1
 ```
+
+On Linux or macOS with PowerShell 7, run `pwsh -NoProfile -File tests/build_ps1_tests.ps1`.
 
 ### Releasing
 
